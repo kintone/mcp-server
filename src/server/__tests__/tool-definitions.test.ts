@@ -225,6 +225,61 @@ describe("tool schemas", () => {
     ).toEqual(arrays.map(([toolName]) => [toolName, false]));
   });
 
+  const optionalArrays = [
+    ["kintone-patch-form-layout", "updates"],
+    ["kintone-patch-form-layout", "adds"],
+    ["kintone-patch-form-layout", "removes"],
+    ["kintone-patch-form-layout", "moves"],
+    ["kintone-patch-form-layout", "rowMoves"],
+  ] as const;
+
+  it("hide required on the items of optional arrays that hide it", async () => {
+    const advertised = await listTools();
+
+    expect(
+      optionalArrays.map(([toolName, property]) => {
+        const tool = advertised.find(
+          (candidate) => candidate.name === toolName,
+        );
+        const schema = tool?.inputSchema.properties?.[property] as
+          | { type?: string; items?: { required?: unknown } }
+          | undefined;
+        return [
+          toolName,
+          property,
+          tool?.inputSchema.required?.includes(property),
+          schema?.type,
+          schema?.items?.required,
+        ];
+      }),
+    ).toEqual(
+      optionalArrays.map(([toolName, property]) => [
+        toolName,
+        property,
+        false,
+        "array",
+        undefined,
+      ]),
+    );
+  });
+
+  it("still reject items of optional arrays missing a field they require", () => {
+    expect(
+      optionalArrays.map(([toolName, property]) => {
+        const tool = tools.find((candidate) => candidate.name === toolName);
+        return [
+          toolName,
+          property,
+          z
+            .object(tool?.config.inputSchema ?? {})
+            .safeParse({ app: "1", revision: "1", [property]: [{}] }).success,
+        ];
+      }),
+    ).toEqual(
+      optionalArrays.map(([toolName, property]) => [toolName, property, false]),
+    );
+  });
+
   it("compile as JSON Schema 2020-12", async () => {
     const advertised = await listTools();
 

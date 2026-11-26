@@ -69,6 +69,10 @@
       "description": "Update form layout settings in a Kintone app"
     },
     {
+      "name": "kintone-patch-form-layout",
+      "description": "Change part of the form layout of a Kintone app: element values, Label, Blank space and Border elements, and the places of elements and rows"
+    },
+    {
       "name": "kintone-delete-form-fields",
       "description": "Delete form fields from a Kintone app"
     },
