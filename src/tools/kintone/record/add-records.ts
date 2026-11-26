@@ -1,19 +1,53 @@
 import { z } from "zod";
 import { createTool } from "../../factory.js";
-import { recordSchemaForParameterWithoutFile } from "../../../schema/record/index.js";
+import {
+  addRecordListsShape,
+  toAddRecords,
+} from "../../../schema/record/index.js";
+import { withoutAdvertisedRequired } from "../../../schema/without-advertised-required.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
+
+const addRecordSchema = withoutAdvertisedRequired(
+  z.object({
+    record: z
+      .string()
+      .describe(
+        'A name for the record, such as "1". The other lists point at the record by this name',
+      ),
+  }),
+).superRefine(({ record }, ctx) => {
+  if (record === "") {
+    ctx.addIssue({
+      code: "custom",
+      message: 'record must not be ""',
+      path: ["record"],
+    });
+  }
+});
 
 const inputSchema = {
   app: z
     .string()
     .describe("The ID of the app to add records to (numeric value as string)"),
   records: z
-    .array(recordSchemaForParameterWithoutFile)
+    .array(addRecordSchema)
     .min(1)
     .max(100)
+    .superRefine((records, ctx) => {
+      records.forEach(({ record }, index) => {
+        if (records.slice(0, index).some((other) => other.record === record)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Record "${record}" is given more than once`,
+            path: [index, "record"],
+          });
+        }
+      });
+    })
     .describe(
-      "Array of records to add (min 1, max 100). Each record is an object with field codes as keys. Use kintone-get-form-fields tool first to discover available field codes and their types.",
+      'Records to add (min 1, max 100), each { record } with a name such as "1". A record with no values in the other lists gets the default values. e.g. records: [ { record: "1" } ], fields: [ { record: "1", fieldCode: "title", type: "SINGLE_LINE_TEXT", value: "Hello" }, { record: "1", fieldCode: "tags", type: "CHECK_BOX", value: "a" }, { record: "1", fieldCode: "tags", type: "CHECK_BOX", value: "b" } ]',
     ),
+  ...addRecordListsShape,
 };
 
 const outputSchema = {
@@ -27,18 +61,18 @@ const toolName = "kintone-add-records";
 const toolConfig = {
   title: "Add Records",
   description:
-    "Add multiple records to a kintone app. Use kintone-get-form-fields tool first to discover available field codes and their required formats. Note: Some fields cannot be registered (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, auto-calculated fields).",
+    "Add multiple records to a kintone app. Name each record in records, and give its values as items of fields (outside SUBTABLEs), rows, and tableCells (SUBTABLE rows and cells) that point at the record by name. Every item is an object of strings with one value. Leave out fields you do not set. Use kintone-get-form-fields tool first to discover available field codes and their types. Note: Some fields cannot be registered (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, auto-calculated fields, FILE).",
   inputSchema,
   outputSchema,
 };
 
 const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, records },
+  { app, ...lists },
   { client },
 ) => {
   const response = await client.record.addRecords({
     app,
-    records,
+    records: toAddRecords(lists),
   });
 
   const result = {
