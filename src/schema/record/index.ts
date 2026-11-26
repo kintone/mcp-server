@@ -1,3 +1,4 @@
+export { addRecordListsShape, toAddRecords } from "./field-entries.js";
 export {
   recordSchemaForParameter,
   recordSchemaForParameterWithoutFile,

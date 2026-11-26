@@ -1,0 +1,464 @@
+import { z } from "zod";
+import type { KintoneRestAPIClient } from "@kintone/rest-api-client";
+import { withoutAdvertisedRequired } from "../without-advertised-required.js";
+
+type RecordForParameter = Parameters<
+  KintoneRestAPIClient["record"]["addRecords"]
+>[0]["records"][number];
+
+// Some MCP clients turn arrays into tables whose columns take one type, drop
+// keys that hold an empty array, and stop when the items of an array differ.
+// So the lists sit at the top level, every item has only string values, nothing
+// is an array inside an array, and an empty or missing list means the same.
+
+type ValueRule =
+  | {
+      readonly values: "one";
+      readonly toValue: (value: string) => unknown;
+      readonly empty: { readonly value: unknown } | undefined;
+    }
+  | {
+      readonly values: "many";
+      readonly toValue: (values: readonly string[]) => unknown;
+      readonly empty: { readonly value: unknown };
+    };
+
+const asIs = (value: string) => value;
+
+// Empty values follow the kintone REST API: every single-value field takes
+// null, and RADIO_BUTTON and the fields kintone sets itself cannot be emptied.
+// https://kintone.dev/en/docs/kintone/overview/field-types/#empty-value-requests
+const valueRules = {
+  text: { values: "one", toValue: asIs, empty: { value: null } },
+  radio: { values: "one", toValue: asIs, empty: undefined },
+  systemTime: { values: "one", toValue: asIs, empty: undefined },
+  systemUser: {
+    values: "one",
+    toValue: (code) => ({ code }),
+    empty: undefined,
+  },
+  options: {
+    values: "many",
+    toValue: (options) => options,
+    empty: { value: [] },
+  },
+  entities: {
+    values: "many",
+    toValue: (codes) => codes.map((code) => ({ code })),
+    empty: { value: [] },
+  },
+} as const satisfies Record<string, ValueRule>;
+
+const cellTypeRules = {
+  SINGLE_LINE_TEXT: valueRules.text,
+  MULTI_LINE_TEXT: valueRules.text,
+  RICH_TEXT: valueRules.text,
+  LINK: valueRules.text,
+  NUMBER: valueRules.text,
+  DATE: valueRules.text,
+  TIME: valueRules.text,
+  DATETIME: valueRules.text,
+  DROP_DOWN: valueRules.text,
+  RADIO_BUTTON: valueRules.radio,
+  CHECK_BOX: valueRules.options,
+  MULTI_SELECT: valueRules.options,
+  USER_SELECT: valueRules.entities,
+  ORGANIZATION_SELECT: valueRules.entities,
+  GROUP_SELECT: valueRules.entities,
+} as const satisfies Record<string, ValueRule>;
+
+const fieldTypeRules = {
+  ...cellTypeRules,
+  CREATED_TIME: valueRules.systemTime,
+  UPDATED_TIME: valueRules.systemTime,
+  CREATOR: valueRules.systemUser,
+  MODIFIER: valueRules.systemUser,
+} as const satisfies Record<string, ValueRule>;
+
+const subtableType = "SUBTABLE";
+
+type FieldType = keyof typeof fieldTypeRules;
+
+const isFieldType = (type: string): type is FieldType =>
+  Object.hasOwn(fieldTypeRules, type);
+
+const recordKeySchema = z
+  .string()
+  .describe("The record the item belongs to, as named in records");
+const fieldCodeSchema = z.string().describe("Field code");
+const typeSchema = z
+  .string()
+  .describe(
+    "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
+  );
+const valueSchema = z
+  .string()
+  .describe(
+    'One value: text, a number as a numeric string (e.g. "123.45"), DATE as "YYYY-MM-DD", TIME as "HH:mm", DATETIME, CREATED_TIME, and UPDATED_TIME as ISO 8601 (e.g. "2025-01-01T13:30:00Z"), one option, or one user login name, organization code, or group code. "" empties the field',
+  );
+const tableSchema = z.string().describe("Field code of the SUBTABLE");
+const rowNameSchema = z
+  .string()
+  .describe('A name for the row, such as "n1", as given in rows');
+
+interface ItemIssue {
+  readonly path: ReadonlyArray<string | number>;
+  readonly message: string;
+}
+
+const report = (ctx: z.RefinementCtx, issues: readonly ItemIssue[]) => {
+  issues.forEach(({ path, message }) => {
+    ctx.addIssue({ code: "custom", message, path: [...path] });
+  });
+};
+
+const requireText = <T extends Readonly<Record<K, string>>, K extends string>(
+  item: T,
+  keys: readonly K[],
+): ItemIssue[] =>
+  keys
+    .filter((key) => item[key] === "")
+    .map((key) => ({ path: [key], message: `${key} must not be ""` }));
+
+const typeIssues = (type: string, types: readonly string[]): ItemIssue[] =>
+  types.includes(type)
+    ? []
+    : [{ path: ["type"], message: `type must be one of ${types.join(", ")}` }];
+
+const valueIssues = (type: string, value: string): ItemIssue[] => {
+  if (type === subtableType) {
+    return value === ""
+      ? []
+      : [
+          {
+            path: ["value"],
+            message:
+              'value must be "" for a SUBTABLE, which removes every row. Give rows and cells in rows and tableCells',
+          },
+        ];
+  }
+  return isFieldType(type) &&
+    value === "" &&
+    fieldTypeRules[type].empty === undefined
+    ? [{ path: ["value"], message: `${type} cannot be emptied` }]
+    : [];
+};
+
+// A number is kept for the ID of an existing row, so a new row takes a name.
+const rowNameIssues = (row: string): ItemIssue[] =>
+  /^\d+$/.test(row)
+    ? [
+        {
+          path: ["row"],
+          message:
+            'row must be a name for a new row such as "n1", not a number',
+        },
+      ]
+    : [];
+
+const fieldTypes = [...Object.keys(fieldTypeRules), subtableType];
+
+const fieldItemSchema = withoutAdvertisedRequired(
+  z.object({
+    record: recordKeySchema,
+    fieldCode: fieldCodeSchema,
+    type: typeSchema,
+    value: valueSchema,
+  }),
+).superRefine((item, ctx) => {
+  report(ctx, [
+    ...requireText(item, ["record", "fieldCode"]),
+    ...typeIssues(item.type, fieldTypes),
+    ...valueIssues(item.type, item.value),
+  ]);
+});
+
+const rowItemSchema = withoutAdvertisedRequired(
+  z.object({
+    record: recordKeySchema,
+    table: tableSchema,
+    row: rowNameSchema,
+  }),
+).superRefine((item, ctx) => {
+  report(ctx, [
+    ...requireText(item, ["record", "table", "row"]),
+    ...rowNameIssues(item.row),
+  ]);
+});
+
+const cellTypes = Object.keys(cellTypeRules);
+
+const cellItemSchema = withoutAdvertisedRequired(
+  z.object({
+    record: recordKeySchema,
+    table: tableSchema,
+    row: rowNameSchema,
+    fieldCode: fieldCodeSchema,
+    type: typeSchema,
+    value: valueSchema,
+  }),
+).superRefine((item, ctx) => {
+  report(ctx, [
+    ...requireText(item, ["record", "table", "row", "fieldCode"]),
+    ...rowNameIssues(item.row),
+    ...typeIssues(item.type, cellTypes),
+    ...valueIssues(item.type, item.value),
+  ]);
+});
+
+interface ValueItem {
+  readonly record: string;
+  readonly fieldCode: string;
+  readonly type: string;
+  readonly value: string;
+}
+
+interface RowItem {
+  readonly record: string;
+  readonly table: string;
+  readonly row: string;
+}
+
+type CellItem = ValueItem & RowItem;
+
+type NonEmpty<T> = readonly [T, ...T[]];
+
+const groupBy = <T>(
+  items: readonly T[],
+  groupKey: (item: T) => string,
+): ReadonlyMap<string, NonEmpty<T>> =>
+  items.reduce((groups, item) => {
+    const key = groupKey(item);
+    const group = groups.get(key);
+    return groups.set(key, group === undefined ? [item] : [...group, item]);
+  }, new Map<string, NonEmpty<T>>());
+
+const keyOf = (...parts: readonly string[]) => JSON.stringify(parts);
+
+const hasManyValues = (type: string) =>
+  isFieldType(type) && fieldTypeRules[type].values === "many";
+
+// The items of one field have one type, and only a multi-value field that is
+// not emptied takes more than one item.
+const valueGroupIssue = ([first, ...rest]: NonEmpty<ValueItem>):
+  | string
+  | undefined => {
+  if (rest.length === 0) {
+    return undefined;
+  }
+  if (rest.some(({ type }) => type !== first.type)) {
+    return `Field "${first.fieldCode}" is given with different types`;
+  }
+  if (!hasManyValues(first.type)) {
+    return `Field "${first.fieldCode}" takes one value but is given more than once`;
+  }
+  return [first, ...rest].some(({ value }) => value === "")
+    ? `Field "${first.fieldCode}" is both emptied and given a value`
+    : undefined;
+};
+
+const reportValueGroups = <T extends ValueItem>(
+  items: readonly T[],
+  groupKey: (item: T) => string,
+  ctx: z.RefinementCtx,
+) => {
+  [...groupBy(items, groupKey).values()].forEach((group) => {
+    const message = valueGroupIssue(group);
+    if (message !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message,
+        path: [items.indexOf(group[0]), "fieldCode"],
+      });
+    }
+  });
+};
+
+const reportRepeatedRows = (
+  items: readonly RowItem[],
+  ctx: z.RefinementCtx,
+) => {
+  items.forEach(({ record, table, row }, index) => {
+    const repeated = items
+      .slice(0, index)
+      .some(
+        (other) =>
+          other.record === record && other.table === table && other.row === row,
+      );
+    if (repeated) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Row "${row}" of "${table}" is given more than once`,
+        path: [index, "row"],
+      });
+    }
+  });
+};
+
+/**
+ * The optional lists that carry the values of the records to add: `fields`
+ * outside SUBTABLEs, and `rows` and `tableCells` for SUBTABLEs. Each item
+ * points at a record by the name given in `records`.
+ */
+export const addRecordListsShape = {
+  fields: z
+    .array(fieldItemSchema)
+    .superRefine((items, ctx) => {
+      reportValueGroups(
+        items,
+        ({ record, fieldCode }) => keyOf(record, fieldCode),
+        ctx,
+      );
+    })
+    .optional()
+    .describe(
+      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value. value "" leaves the field empty (RADIO_BUTTON, CREATOR, MODIFIER, CREATED_TIME, and UPDATED_TIME cannot be emptied). Leave the list out when there are none',
+    ),
+  rows: z
+    .array(rowItemSchema)
+    .superRefine(reportRepeatedRows)
+    .optional()
+    .describe(
+      'SUBTABLE rows in order: { record, table, row }, where row is a name such as "n1". Every row that has cells in tableCells must be listed. Leave the list out when there are no rows',
+    ),
+  tableCells: z
+    .array(cellItemSchema)
+    .superRefine((items, ctx) => {
+      reportValueGroups(
+        items,
+        ({ record, table, row, fieldCode }) =>
+          keyOf(record, table, row, fieldCode),
+        ctx,
+      );
+    })
+    .optional()
+    .describe(
+      "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }, with the row as named in rows. Values work as in fields. Leave the list out when there are none",
+    ),
+};
+
+interface RecordLists {
+  readonly records: ReadonlyArray<{ readonly record: string }>;
+  readonly fields?: readonly ValueItem[] | undefined;
+  readonly rows?: readonly RowItem[] | undefined;
+  readonly tableCells?: readonly CellItem[] | undefined;
+}
+
+interface Located<T> {
+  readonly item: T;
+  readonly at: string;
+}
+
+const locate = <T>(name: string, items: readonly T[] = []): Array<Located<T>> =>
+  items.map((item, index) => ({ item, at: `${name}[${index}]` }));
+
+const listIssues = ({
+  records,
+  fields = [],
+  rows = [],
+  tableCells,
+}: RecordLists): string[] => {
+  const known = new Set(records.map(({ record }) => record));
+  const listedRows = new Set(
+    rows.map(({ record, table, row }) => keyOf(record, table, row)),
+  );
+  // A SUBTABLE given in fields, whatever its type, would be overwritten by its
+  // rows, so the two cannot be mixed.
+  const inFields = new Set(
+    fields.map(({ record, fieldCode }) => keyOf(record, fieldCode)),
+  );
+  const tableItems = [
+    ...locate("rows", rows),
+    ...locate("tableCells", tableCells),
+  ];
+  return [
+    ...[...locate("fields", fields), ...tableItems]
+      .filter(({ item }) => !known.has(item.record))
+      .map(({ item, at }) => `${at}.record "${item.record}" is not in records`),
+    ...locate("tableCells", tableCells)
+      .filter(
+        ({ item: { record, table, row } }) =>
+          !listedRows.has(keyOf(record, table, row)),
+      )
+      .map(
+        ({ item: { table, row }, at }) =>
+          `${at}.row "${row}" of "${table}" is not in rows. List every new row in rows`,
+      ),
+    ...tableItems
+      .filter(({ item: { record, table } }) =>
+        inFields.has(keyOf(record, table)),
+      )
+      .map(
+        ({ item: { table }, at }) =>
+          `${at}.table "${table}" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells`,
+      ),
+  ];
+};
+
+const toFieldValue = ([first, ...rest]: NonEmpty<ValueItem>): unknown => {
+  if (first.type === subtableType) {
+    return [];
+  }
+  if (!isFieldType(first.type)) {
+    throw new Error(`Unknown field type ${first.type}`);
+  }
+  const rule: ValueRule = fieldTypeRules[first.type];
+  if (first.value === "") {
+    if (rule.empty === undefined) {
+      throw new Error(`${first.type} cannot be emptied`);
+    }
+    return rule.empty.value;
+  }
+  return rule.values === "one"
+    ? rule.toValue(first.value)
+    : rule.toValue([first, ...rest].map(({ value }) => value));
+};
+
+const toFieldValues = (items: readonly ValueItem[]): RecordForParameter =>
+  Object.fromEntries(
+    [...groupBy(items, ({ fieldCode }) => fieldCode)].map(
+      ([fieldCode, group]) => [fieldCode, { value: toFieldValue(group) }],
+    ),
+  );
+
+/**
+ * Checks how the lists point at each other and converts them into one record
+ * to add for each item of `records`, in the shape the kintone REST API takes.
+ * SUBTABLE rows keep the order of `rows`.
+ *
+ * @param lists - `records` and the lists validated by `addRecordListsShape`
+ * @returns The records keyed by field code, in the order of `records`
+ * @throws Error listing every problem when an item points at a record or row
+ *   that is not listed, or a SUBTABLE is given both in fields and in rows or tableCells
+ */
+export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
+  const issues = listIssues(lists);
+  if (issues.length > 0) {
+    throw new Error(issues.join("\n"));
+  }
+  const { records, fields = [], rows = [], tableCells = [] } = lists;
+  return records.map(({ record }) => {
+    const rowsOfRecord = rows.filter((item) => item.record === record);
+    const cells = tableCells.filter((cell) => cell.record === record);
+    const tables = [...new Set(rowsOfRecord.map(({ table }) => table))];
+    return {
+      ...toFieldValues(fields.filter((item) => item.record === record)),
+      ...Object.fromEntries(
+        tables.map((table) => [
+          table,
+          {
+            value: rowsOfRecord
+              .filter((item) => item.table === table)
+              .map(({ row }) => ({
+                value: toFieldValues(
+                  cells.filter(
+                    (cell) => cell.table === table && cell.row === row,
+                  ),
+                ),
+              })),
+          },
+        ]),
+      ),
+    };
+  });
+};
