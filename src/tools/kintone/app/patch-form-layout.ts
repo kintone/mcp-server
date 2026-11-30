@@ -779,9 +779,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
   const layout = buildRows(plan, "", current.layout);
   const errors = [
     ...plan.errors,
-    ...(plan.errors.length === 0
-      ? checkElementIds(layout, { updates, adds })
-      : []),
+    ...checkElementIds(layout, { updates, adds }),
   ];
   if (errors.length > 0) {
     throw new Error(

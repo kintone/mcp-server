@@ -1345,6 +1345,22 @@ describe("patch-form-layout tool", () => {
       },
     );
 
+    it("reports a duplicate element ID together with errors of other items", async () => {
+      await expectRejected(
+        {
+          updates: [
+            update({ row: 9, column: 0, type: "LABEL" }, { label: "x" }),
+          ],
+          adds: [
+            add("HR", { elementId: "tab" }, { toRow: 0, toType: "LABEL" }),
+          ],
+        },
+        "Nothing was changed because of the following errors:\n" +
+          "updates[0]: row 9 is out of range (the layout has 6 rows)\n" +
+          'adds[0]: elementId "tab" is used by another element',
+      );
+    });
+
     it("accepts element IDs that become unique by the same call", async () => {
       await callPatch({
         updates: [
