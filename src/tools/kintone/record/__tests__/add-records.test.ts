@@ -142,6 +142,21 @@ describe("add-records tool", () => {
       ])("rejects $description", ({ input }) => {
         expect(() => inputSchema.parse(input)).toThrow();
       });
+
+      // The advertised schema leaves the key optional, so the back half of
+      // withoutAdvertisedRequired is what rejects it.
+      it("rejects a record item without record", () => {
+        expect(
+          inputSchema
+            .safeParse({ app: "123", records: [{}] })
+            .error?.issues.map(({ path, message }) => ({ path, message })),
+        ).toEqual([
+          {
+            path: ["records", 0, "record"],
+            message: "Invalid input: expected string, received undefined",
+          },
+        ]);
+      });
     });
 
     describe("advertised input schema", () => {

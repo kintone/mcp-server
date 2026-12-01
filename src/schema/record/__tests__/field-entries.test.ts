@@ -189,6 +189,34 @@ describe("record lists schema", () => {
     expect(issuesOf(lists)).toEqual([{ path, message }]);
   });
 
+  // The advertised schema leaves the keys optional, so the back half of
+  // withoutAdvertisedRequired is what rejects a missing key.
+  it.each([
+    ...["record", "fieldCode", "type", "value"].map((key) => ({
+      list: "fields",
+      item: field("title", "SINGLE_LINE_TEXT", "x"),
+      key,
+    })),
+    ...["record", "table", "row"].map((key) => ({
+      list: "rows",
+      item: row("items", "n1"),
+      key,
+    })),
+    ...["record", "table", "row", "fieldCode", "type", "value"].map((key) => ({
+      list: "tableCells",
+      item: cell("items", "n1", "qty", "NUMBER", "1"),
+      key,
+    })),
+  ])("rejects an item of $list without $key", ({ list, item, key }) => {
+    const { [key]: _omitted, ...rest } = item as Record<string, string>;
+    expect(issuesOf({ [list]: [rest] })).toEqual([
+      {
+        path: [list, 0, key],
+        message: "Invalid input: expected string, received undefined",
+      },
+    ]);
+  });
+
   it("accepts the same field for different records and rows", () => {
     expect(
       issuesOf({
