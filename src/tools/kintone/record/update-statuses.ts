@@ -11,12 +11,22 @@ const statusRecordSchema = z.object({
       "Required. Action name to execute. Must be specified in the user's display language if multiple languages are configured. If multiple actions with the same name exist for the current status, an error will occur.",
     ),
   assignee: z
-    .string()
+    .string({
+      error: (issue) =>
+        issue.input === undefined
+          ? 'Required. Pass "" to not specify an assignee'
+          : undefined,
+    })
     .describe(
       "Required. User login name to assign as the assignee, or \"\" to not specify one. A login name is needed when: 1) The destination status has 'Select assignee from these users' enabled and selectable users exist, 2) Setting an assignee for the initial status when returning to it.",
     ),
   revision: z
-    .string()
+    .string({
+      error: (issue) =>
+        issue.input === undefined
+          ? 'Required. Pass "-1" to skip revision validation'
+          : undefined,
+    })
     .refine((value) => /^(-1|\d+)$/.test(value), {
       message: 'Must be "-1" or a numeric string such as "3"',
     })

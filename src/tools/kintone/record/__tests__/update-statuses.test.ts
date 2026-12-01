@@ -184,20 +184,6 @@ describe("update-statuses tool", () => {
         {
           input: {
             app: "123",
-            records: [{ id: "1", action: "申請する", revision: "-1" }],
-          },
-          description: "record missing assignee field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [{ id: "1", action: "申請する", assignee: "" }],
-          },
-          description: "record missing revision field",
-        },
-        {
-          input: {
-            app: "123",
             records: [{ ...record, action: 123 }],
           },
           description: "record action as number",
@@ -254,6 +240,35 @@ describe("update-statuses tool", () => {
       ])("rejects $description", ({ input }) => {
         expect(() => inputSchema.parse(input)).toThrow();
       });
+    });
+
+    describe("input schema validation with missing record keys", () => {
+      it.each([
+        {
+          record: { id: "1", action: "申請する", revision: "-1" },
+          path: ["records", 0, "assignee"],
+          message: 'Required. Pass "" to not specify an assignee',
+          description: "assignee",
+        },
+        {
+          record: { id: "1", action: "申請する", assignee: "" },
+          path: ["records", 0, "revision"],
+          message: 'Required. Pass "-1" to skip revision validation',
+          description: "revision",
+        },
+      ])(
+        "rejects a record missing $description with a message saying what to send",
+        ({ record, path, message }) => {
+          const result = inputSchema.safeParse({
+            app: "123",
+            records: [record],
+          });
+          expect(result.success).toBe(false);
+          expect(result.error?.issues).toEqual([
+            expect.objectContaining({ path, message }),
+          ]);
+        },
+      );
     });
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
