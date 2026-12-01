@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { z } from "zod";
-import { patchFormLayout } from "../patch-form-layout.js";
-import { createMockClient } from "../../../../__tests__/utils.js";
+import { patchFormLayout } from "../index.js";
+import { createMockClient } from "../../../../../__tests__/utils.js";
 
 const mockGetFormLayout = vi.fn();
 const mockUpdateFormLayout = vi.fn();
