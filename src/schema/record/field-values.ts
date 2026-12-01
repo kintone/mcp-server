@@ -75,13 +75,6 @@ type FieldType = keyof typeof fieldTypeRules;
 export const isFieldType = (type: string): type is FieldType =>
   Object.hasOwn(fieldTypeRules, type);
 
-export interface ValueItem {
-  readonly record: string;
-  readonly fieldCode: string;
-  readonly type: string;
-  readonly value: string;
-}
-
 export type NonEmpty<T> = readonly [T, ...T[]];
 
 export const groupBy = <T>(
@@ -97,7 +90,14 @@ export const groupBy = <T>(
 export const hasManyValues = (type: string) =>
   isFieldType(type) && fieldTypeRules[type].values === "many";
 
-const toFieldValue = ([first, ...rest]: NonEmpty<ValueItem>): unknown => {
+/** One value of a field, as an item of fields or tableCells gives it. */
+export interface FieldValue {
+  readonly fieldCode: string;
+  readonly type: string;
+  readonly value: string;
+}
+
+const toFieldValue = ([first, ...rest]: NonEmpty<FieldValue>): unknown => {
   if (first.type === subtableType) {
     return [];
   }
@@ -117,7 +117,7 @@ const toFieldValue = ([first, ...rest]: NonEmpty<ValueItem>): unknown => {
 };
 
 export const toFieldValues = (
-  items: readonly ValueItem[],
+  items: readonly FieldValue[],
 ): RecordForParameter =>
   Object.fromEntries(
     [...groupBy(items, ({ fieldCode }) => fieldCode)].map(

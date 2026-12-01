@@ -8,7 +8,7 @@ import {
   isFieldType,
   subtableType,
 } from "./field-values.js";
-import type { NonEmpty, ValueItem } from "./field-values.js";
+import type { FieldValue, NonEmpty } from "./field-values.js";
 
 // Some MCP clients turn arrays into tables whose columns take one type, drop
 // keys that hold an empty array, and stop when the items of an array differ.
@@ -144,6 +144,10 @@ const cellItemSchema = withoutAdvertisedRequired(
     ...valueIssues(item.type, item.value),
   ]);
 });
+
+export interface ValueItem extends FieldValue {
+  readonly record: string;
+}
 
 export interface RowItem {
   readonly record: string;

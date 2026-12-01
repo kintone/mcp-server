@@ -1,7 +1,7 @@
 import { toFieldValues } from "./field-values.js";
-import type { RecordForParameter, ValueItem } from "./field-values.js";
+import type { RecordForParameter } from "./field-values.js";
 import { keyOf } from "./list-items.js";
-import type { CellItem, RowItem } from "./list-items.js";
+import type { CellItem, RowItem, ValueItem } from "./list-items.js";
 
 interface RecordLists {
   readonly records: ReadonlyArray<{ readonly record: string }>;
