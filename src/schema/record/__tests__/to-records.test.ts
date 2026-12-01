@@ -1,0 +1,233 @@
+import { describe, it, expect } from "vitest";
+import { toAddRecords } from "../to-records.js";
+import { addLists, cell, field, issuesOf, row } from "./utils.js";
+
+interface TypeCase {
+  readonly type: string;
+  // The value converted from "a", from "a" and "b", and from "". two is left
+  // out for a single-value type, and empty for a type that cannot be emptied.
+  readonly one: unknown;
+  readonly two?: unknown;
+  readonly empty?: unknown;
+}
+
+const text = (type: string): TypeCase => ({ type, one: "a", empty: null });
+const options = (type: string): TypeCase => ({
+  type,
+  one: ["a"],
+  two: ["a", "b"],
+  empty: [],
+});
+const entities = (type: string): TypeCase => ({
+  type,
+  one: [{ code: "a" }],
+  two: [{ code: "a" }, { code: "b" }],
+  empty: [],
+});
+
+const cellTypeCases: TypeCase[] = [
+  ...[
+    "SINGLE_LINE_TEXT",
+    "MULTI_LINE_TEXT",
+    "RICH_TEXT",
+    "LINK",
+    "NUMBER",
+    "DATE",
+    "TIME",
+    "DATETIME",
+    "DROP_DOWN",
+  ].map(text),
+  { type: "RADIO_BUTTON", one: "a" },
+  ...["CHECK_BOX", "MULTI_SELECT"].map(options),
+  ...["USER_SELECT", "ORGANIZATION_SELECT", "GROUP_SELECT"].map(entities),
+];
+
+const fieldTypeCases: TypeCase[] = [
+  ...cellTypeCases,
+  { type: "CREATED_TIME", one: "a" },
+  { type: "UPDATED_TIME", one: "a" },
+  { type: "CREATOR", one: { code: "a" } },
+  { type: "MODIFIER", one: { code: "a" } },
+];
+
+const fieldListsOf = (type: string, values: readonly string[]) => ({
+  fields: values.map((value) => field("f", type, value)),
+});
+
+const cellListsOf = (type: string, values: readonly string[]) => ({
+  rows: [row("t", "n1")],
+  tableCells: values.map((value) => cell("t", "n1", "f", type, value)),
+});
+
+// Each case goes through the schema and then toAddRecords, as a tool does.
+const places = [
+  {
+    list: "fields",
+    cases: fieldTypeCases,
+    listsOf: fieldListsOf,
+    recordOf: (value: unknown) => ({ f: { value } }),
+  },
+  {
+    list: "tableCells",
+    cases: cellTypeCases,
+    listsOf: cellListsOf,
+    recordOf: (value: unknown) => ({
+      t: { value: [{ value: { f: { value } } }] },
+    }),
+  },
+];
+
+describe("toAddRecords", () => {
+  it.each(
+    places.flatMap(({ list, cases, listsOf, recordOf }) =>
+      cases.flatMap(({ type, one, two, empty }) =>
+        [
+          { values: ["a"], value: one },
+          { values: ["a", "b"], value: two },
+          { values: [""], value: empty },
+        ]
+          .filter(({ value }) => value !== undefined)
+          .map(({ values, value }) => ({
+            list,
+            type,
+            values,
+            lists: listsOf(type, values),
+            expected: recordOf(value),
+          })),
+      ),
+    ),
+  )("converts $type in $list from $values", ({ lists, expected }) => {
+    expect(
+      toAddRecords({ records: [{ record: "1" }], ...addLists.parse(lists) }),
+    ).toEqual([expected]);
+  });
+
+  it.each(
+    places.flatMap(({ list, cases, listsOf }) =>
+      cases
+        .filter(({ empty }) => empty === undefined)
+        .map(({ type }) => ({ list, type, lists: listsOf(type, [""]) })),
+    ),
+  )("rejects an emptied $type in $list", ({ list, type, lists }) => {
+    expect(issuesOf(lists)).toEqual([
+      { path: [list, 0, "value"], message: `${type} cannot be emptied` },
+    ]);
+    expect(() =>
+      toAddRecords({ records: [{ record: "1" }], ...lists }),
+    ).toThrow(`${type} cannot be emptied`);
+  });
+
+  it("converts values in the shape kintone takes", () => {
+    expect(
+      toAddRecords({
+        records: [{ record: "1" }, { record: "2" }, { record: "3" }],
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", "x", "1"),
+          field("tags", "CHECK_BOX", "a", "2"),
+          field("owner", "USER_SELECT", "user1", "2"),
+          field("tags", "CHECK_BOX", "b", "2"),
+          field("owner", "USER_SELECT", "user2", "2"),
+          field("creator", "CREATOR", "user3", "1"),
+        ],
+      }),
+    ).toEqual([
+      { title: { value: "x" }, creator: { value: { code: "user3" } } },
+      {
+        tags: { value: ["a", "b"] },
+        owner: { value: [{ code: "user1" }, { code: "user2" }] },
+      },
+      {},
+    ]);
+  });
+
+  it("converts emptied fields to the empty value of each type", () => {
+    expect(
+      toAddRecords({
+        records: [{ record: "1" }],
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", ""),
+          field("due", "DATE", ""),
+          field("tags", "CHECK_BOX", ""),
+          field("owner", "USER_SELECT", ""),
+          field("items", "SUBTABLE", ""),
+        ],
+      }),
+    ).toEqual([
+      {
+        title: { value: null },
+        due: { value: null },
+        tags: { value: [] },
+        owner: { value: [] },
+        items: { value: [] },
+      },
+    ]);
+  });
+
+  it("converts rows and cells in the order of rows", () => {
+    expect(
+      toAddRecords({
+        records: [{ record: "1" }, { record: "2" }],
+        rows: [
+          row("items", "n2"),
+          row("items", "n1"),
+          row("items", "n3"),
+          row("items", "n1", "2"),
+        ],
+        tableCells: [
+          cell("items", "n1", "name", "SINGLE_LINE_TEXT", "a"),
+          cell("items", "n2", "name", "SINGLE_LINE_TEXT", "b"),
+          cell("items", "n1", "qty", "NUMBER", "3"),
+          cell("items", "n1", "name", "SINGLE_LINE_TEXT", "c", "2"),
+        ],
+      }),
+    ).toEqual([
+      {
+        items: {
+          value: [
+            { value: { name: { value: "b" } } },
+            { value: { name: { value: "a" }, qty: { value: "3" } } },
+            { value: {} },
+          ],
+        },
+      },
+      { items: { value: [{ value: { name: { value: "c" } } }] } },
+    ]);
+  });
+
+  it("lists every item that points at something not listed", () => {
+    expect(() =>
+      toAddRecords({
+        records: [{ record: "1" }],
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", "x", "2"),
+          field("items", "SUBTABLE", ""),
+        ],
+        rows: [row("items", "n1")],
+        tableCells: [cell("lines", "n9", "qty", "NUMBER", "1")],
+      }),
+    ).toThrow(
+      [
+        'fields[0].record "2" is not in records',
+        'tableCells[0].row "n9" of "lines" is not in rows. List every new row in rows',
+        'rows[0].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells',
+      ].join("\n"),
+    );
+  });
+
+  it("rejects rows and cells of a record not listed, and a SUBTABLE given in fields with another type", () => {
+    expect(() =>
+      toAddRecords({
+        records: [{ record: "1" }],
+        fields: [field("items", "SINGLE_LINE_TEXT", "x")],
+        rows: [row("items", "n1"), row("lines", "n1", "2")],
+        tableCells: [cell("lines", "n1", "qty", "NUMBER", "1", "2")],
+      }),
+    ).toThrow(
+      [
+        'rows[1].record "2" is not in records',
+        'tableCells[0].record "2" is not in records',
+        'rows[0].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells',
+      ].join("\n"),
+    );
+  });
+});

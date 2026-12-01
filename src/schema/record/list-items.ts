@@ -1,86 +1,19 @@
 import { z } from "zod";
-import type { KintoneRestAPIClient } from "@kintone/rest-api-client";
 import { withoutAdvertisedRequired } from "../without-advertised-required.js";
-
-type RecordForParameter = Parameters<
-  KintoneRestAPIClient["record"]["addRecords"]
->[0]["records"][number];
+import {
+  cellTypeRules,
+  fieldTypeRules,
+  groupBy,
+  hasManyValues,
+  isFieldType,
+  subtableType,
+} from "./field-values.js";
+import type { NonEmpty, ValueItem } from "./field-values.js";
 
 // Some MCP clients turn arrays into tables whose columns take one type, drop
 // keys that hold an empty array, and stop when the items of an array differ.
 // So the lists sit at the top level, every item has only string values, nothing
 // is an array inside an array, and an empty or missing list means the same.
-
-type ValueRule =
-  | {
-      readonly values: "one";
-      readonly toValue: (value: string) => unknown;
-      readonly empty: { readonly value: unknown } | undefined;
-    }
-  | {
-      readonly values: "many";
-      readonly toValue: (values: readonly string[]) => unknown;
-      readonly empty: { readonly value: unknown };
-    };
-
-const asIs = (value: string) => value;
-
-// Empty values follow the kintone REST API: every single-value field takes
-// null, and RADIO_BUTTON and the fields kintone sets itself cannot be emptied.
-// https://kintone.dev/en/docs/kintone/overview/field-types/#empty-value-requests
-const valueRules = {
-  text: { values: "one", toValue: asIs, empty: { value: null } },
-  radio: { values: "one", toValue: asIs, empty: undefined },
-  systemTime: { values: "one", toValue: asIs, empty: undefined },
-  systemUser: {
-    values: "one",
-    toValue: (code) => ({ code }),
-    empty: undefined,
-  },
-  options: {
-    values: "many",
-    toValue: (options) => options,
-    empty: { value: [] },
-  },
-  entities: {
-    values: "many",
-    toValue: (codes) => codes.map((code) => ({ code })),
-    empty: { value: [] },
-  },
-} as const satisfies Record<string, ValueRule>;
-
-const cellTypeRules = {
-  SINGLE_LINE_TEXT: valueRules.text,
-  MULTI_LINE_TEXT: valueRules.text,
-  RICH_TEXT: valueRules.text,
-  LINK: valueRules.text,
-  NUMBER: valueRules.text,
-  DATE: valueRules.text,
-  TIME: valueRules.text,
-  DATETIME: valueRules.text,
-  DROP_DOWN: valueRules.text,
-  RADIO_BUTTON: valueRules.radio,
-  CHECK_BOX: valueRules.options,
-  MULTI_SELECT: valueRules.options,
-  USER_SELECT: valueRules.entities,
-  ORGANIZATION_SELECT: valueRules.entities,
-  GROUP_SELECT: valueRules.entities,
-} as const satisfies Record<string, ValueRule>;
-
-const fieldTypeRules = {
-  ...cellTypeRules,
-  CREATED_TIME: valueRules.systemTime,
-  UPDATED_TIME: valueRules.systemTime,
-  CREATOR: valueRules.systemUser,
-  MODIFIER: valueRules.systemUser,
-} as const satisfies Record<string, ValueRule>;
-
-const subtableType = "SUBTABLE";
-
-type FieldType = keyof typeof fieldTypeRules;
-
-const isFieldType = (type: string): type is FieldType =>
-  Object.hasOwn(fieldTypeRules, type);
 
 // The advertised schema leaves the keys optional, so a missing key is caught
 // after the call is sent. The message says what to send instead.
@@ -212,37 +145,15 @@ const cellItemSchema = withoutAdvertisedRequired(
   ]);
 });
 
-interface ValueItem {
-  readonly record: string;
-  readonly fieldCode: string;
-  readonly type: string;
-  readonly value: string;
-}
-
-interface RowItem {
+export interface RowItem {
   readonly record: string;
   readonly table: string;
   readonly row: string;
 }
 
-type CellItem = ValueItem & RowItem;
+export type CellItem = ValueItem & RowItem;
 
-type NonEmpty<T> = readonly [T, ...T[]];
-
-const groupBy = <T>(
-  items: readonly T[],
-  groupKey: (item: T) => string,
-): ReadonlyMap<string, NonEmpty<T>> =>
-  items.reduce((groups, item) => {
-    const key = groupKey(item);
-    const group = groups.get(key);
-    return groups.set(key, group === undefined ? [item] : [...group, item]);
-  }, new Map<string, NonEmpty<T>>());
-
-const keyOf = (...parts: readonly string[]) => JSON.stringify(parts);
-
-const hasManyValues = (type: string) =>
-  isFieldType(type) && fieldTypeRules[type].values === "many";
+export const keyOf = (...parts: readonly string[]) => JSON.stringify(parts);
 
 // The items of one field have one type, and only a multi-value field that is
 // not emptied takes more than one item.
@@ -341,130 +252,4 @@ export const addRecordListsShape = {
     .describe(
       "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }, with the row as named in rows. Values work as in fields. Leave the list out when there are none",
     ),
-};
-
-interface RecordLists {
-  readonly records: ReadonlyArray<{ readonly record: string }>;
-  readonly fields?: readonly ValueItem[] | undefined;
-  readonly rows?: readonly RowItem[] | undefined;
-  readonly tableCells?: readonly CellItem[] | undefined;
-}
-
-interface Located<T> {
-  readonly item: T;
-  readonly at: string;
-}
-
-const locate = <T>(name: string, items: readonly T[] = []): Array<Located<T>> =>
-  items.map((item, index) => ({ item, at: `${name}[${index}]` }));
-
-const listIssues = ({
-  records,
-  fields = [],
-  rows = [],
-  tableCells,
-}: RecordLists): string[] => {
-  const known = new Set(records.map(({ record }) => record));
-  const listedRows = new Set(
-    rows.map(({ record, table, row }) => keyOf(record, table, row)),
-  );
-  // A SUBTABLE given in fields, whatever its type, would be overwritten by its
-  // rows, so the two cannot be mixed.
-  const inFields = new Set(
-    fields.map(({ record, fieldCode }) => keyOf(record, fieldCode)),
-  );
-  const tableItems = [
-    ...locate("rows", rows),
-    ...locate("tableCells", tableCells),
-  ];
-  return [
-    ...[...locate("fields", fields), ...tableItems]
-      .filter(({ item }) => !known.has(item.record))
-      .map(({ item, at }) => `${at}.record "${item.record}" is not in records`),
-    ...locate("tableCells", tableCells)
-      .filter(
-        ({ item: { record, table, row } }) =>
-          !listedRows.has(keyOf(record, table, row)),
-      )
-      .map(
-        ({ item: { table, row }, at }) =>
-          `${at}.row "${row}" of "${table}" is not in rows. List every new row in rows`,
-      ),
-    ...tableItems
-      .filter(({ item: { record, table } }) =>
-        inFields.has(keyOf(record, table)),
-      )
-      .map(
-        ({ item: { table }, at }) =>
-          `${at}.table "${table}" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells`,
-      ),
-  ];
-};
-
-const toFieldValue = ([first, ...rest]: NonEmpty<ValueItem>): unknown => {
-  if (first.type === subtableType) {
-    return [];
-  }
-  if (!isFieldType(first.type)) {
-    throw new Error(`Unknown field type ${first.type}`);
-  }
-  const rule: ValueRule = fieldTypeRules[first.type];
-  if (first.value === "") {
-    if (rule.empty === undefined) {
-      throw new Error(`${first.type} cannot be emptied`);
-    }
-    return rule.empty.value;
-  }
-  return rule.values === "one"
-    ? rule.toValue(first.value)
-    : rule.toValue([first, ...rest].map(({ value }) => value));
-};
-
-const toFieldValues = (items: readonly ValueItem[]): RecordForParameter =>
-  Object.fromEntries(
-    [...groupBy(items, ({ fieldCode }) => fieldCode)].map(
-      ([fieldCode, group]) => [fieldCode, { value: toFieldValue(group) }],
-    ),
-  );
-
-/**
- * Checks how the lists point at each other and converts them into one record
- * to add for each item of `records`, in the shape the kintone REST API takes.
- * SUBTABLE rows keep the order of `rows`.
- *
- * @param lists - `records` and the lists validated by `addRecordListsShape`
- * @returns The records keyed by field code, in the order of `records`
- * @throws Error listing every problem when an item points at a record or row
- *   that is not listed, or a SUBTABLE is given both in fields and in rows or tableCells
- */
-export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
-  const issues = listIssues(lists);
-  if (issues.length > 0) {
-    throw new Error(issues.join("\n"));
-  }
-  const { records, fields = [], rows = [], tableCells = [] } = lists;
-  return records.map(({ record }) => {
-    const rowsOfRecord = rows.filter((item) => item.record === record);
-    const cells = tableCells.filter((cell) => cell.record === record);
-    const tables = [...new Set(rowsOfRecord.map(({ table }) => table))];
-    return {
-      ...toFieldValues(fields.filter((item) => item.record === record)),
-      ...Object.fromEntries(
-        tables.map((table) => [
-          table,
-          {
-            value: rowsOfRecord
-              .filter((item) => item.table === table)
-              .map(({ row }) => ({
-                value: toFieldValues(
-                  cells.filter(
-                    (cell) => cell.table === table && cell.row === row,
-                  ),
-                ),
-              })),
-          },
-        ]),
-      ),
-    };
-  });
 };
