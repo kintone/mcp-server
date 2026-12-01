@@ -5,6 +5,17 @@ import { addLists, cell, field, issuesOf, row, updateLists } from "./utils.js";
 const fieldTypes =
   "SINGLE_LINE_TEXT, MULTI_LINE_TEXT, RICH_TEXT, LINK, NUMBER, DATE, TIME, DATETIME, DROP_DOWN, RADIO_BUTTON, CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, GROUP_SELECT";
 
+// A missing key gets a message that says what to send.
+const missingKeyMessages: Record<string, string> = {
+  record:
+    'Required. Pass the name of the record as given in records, such as "1"',
+  fieldCode: "Required. Pass the field code",
+  type: 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
+  value: 'Required. Pass one value, or "" to leave the field empty',
+  table: "Required. Pass the field code of the SUBTABLE",
+  row: 'Required. Pass a name for the row, such as "n1", the same in rows and tableCells',
+};
+
 describe("record lists schema", () => {
   it("accepts lists that are left out or empty", () => {
     expect(issuesOf({})).toBeUndefined();
@@ -153,17 +164,6 @@ describe("record lists schema", () => {
   ])("rejects $description", ({ lists, path, message }) => {
     expect(issuesOf(lists)).toEqual([{ path, message }]);
   });
-
-  // A missing key gets a message that says what to send.
-  const missingKeyMessages: Record<string, string> = {
-    record:
-      'Required. Pass the name of the record as given in records, such as "1"',
-    fieldCode: "Required. Pass the field code",
-    type: 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
-    value: 'Required. Pass one value, or "" to leave the field empty',
-    table: "Required. Pass the field code of the SUBTABLE",
-    row: 'Required. Pass a name for the row, such as "n1", the same in rows and tableCells',
-  };
 
   // The advertised schema leaves the keys optional, so the back half of
   // withoutAdvertisedRequired is what rejects a missing key.
@@ -318,6 +318,50 @@ describe("update lists schema", () => {
     },
   ])("rejects $description", ({ lists, path, message }) => {
     expect(issuesOf(lists, updateLists)).toEqual([{ path, message }]);
+  });
+
+  // update points at a record by its ID, and at an existing row by its row
+  // ID, so these keys are its own. The other keys are shared with add.
+  const updateOwnKeys: Record<string, readonly string[]> = {
+    fields: ["record"],
+    rows: ["record"],
+    tableCells: ["record", "row"],
+    deleteRows: ["record", "row"],
+  };
+
+  // The advertised schema leaves the keys optional, so the back half of
+  // withoutAdvertisedRequired is what rejects a missing key.
+  it.each([
+    ...["record", "fieldCode", "type", "value"].map((key) => ({
+      list: "fields",
+      item: field("title", "SINGLE_LINE_TEXT", "x"),
+      key,
+    })),
+    ...["record", "table", "row"].map((key) => ({
+      list: "rows",
+      item: row("items", "n1"),
+      key,
+    })),
+    ...["record", "table", "row", "fieldCode", "type", "value"].map((key) => ({
+      list: "tableCells",
+      item: cell("items", "101", "qty", "NUMBER", "1"),
+      key,
+    })),
+    ...["record", "table", "row"].map((key) => ({
+      list: "deleteRows",
+      item: row("items", "101"),
+      key,
+    })),
+  ])("rejects an item of $list without $key", ({ list, item, key }) => {
+    const { [key]: _omitted, ...rest } = item as Record<string, string>;
+    expect(issuesOf({ [list]: [rest] }, updateLists)).toEqual([
+      {
+        path: [list, 0, key],
+        message: updateOwnKeys[list]?.includes(key)
+          ? "Invalid input: expected string, received undefined"
+          : missingKeyMessages[key],
+      },
+    ]);
   });
 
   it("does not advertise required keys of items or required lists", () => {
