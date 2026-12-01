@@ -251,7 +251,121 @@ describe("record lists schema", () => {
   });
 });
 
+interface TypeCase {
+  readonly type: string;
+  // The value converted from "a", from "a" and "b", and from "". two is left
+  // out for a single-value type, and empty for a type that cannot be emptied.
+  readonly one: unknown;
+  readonly two?: unknown;
+  readonly empty?: unknown;
+}
+
+const text = (type: string): TypeCase => ({ type, one: "a", empty: null });
+const options = (type: string): TypeCase => ({
+  type,
+  one: ["a"],
+  two: ["a", "b"],
+  empty: [],
+});
+const entities = (type: string): TypeCase => ({
+  type,
+  one: [{ code: "a" }],
+  two: [{ code: "a" }, { code: "b" }],
+  empty: [],
+});
+
+const cellTypeCases: TypeCase[] = [
+  ...[
+    "SINGLE_LINE_TEXT",
+    "MULTI_LINE_TEXT",
+    "RICH_TEXT",
+    "LINK",
+    "NUMBER",
+    "DATE",
+    "TIME",
+    "DATETIME",
+    "DROP_DOWN",
+  ].map(text),
+  { type: "RADIO_BUTTON", one: "a" },
+  ...["CHECK_BOX", "MULTI_SELECT"].map(options),
+  ...["USER_SELECT", "ORGANIZATION_SELECT", "GROUP_SELECT"].map(entities),
+];
+
+const fieldTypeCases: TypeCase[] = [
+  ...cellTypeCases,
+  { type: "CREATED_TIME", one: "a" },
+  { type: "UPDATED_TIME", one: "a" },
+  { type: "CREATOR", one: { code: "a" } },
+  { type: "MODIFIER", one: { code: "a" } },
+];
+
+const fieldListsOf = (type: string, values: readonly string[]) => ({
+  fields: values.map((value) => field("f", type, value)),
+});
+
+const cellListsOf = (type: string, values: readonly string[]) => ({
+  rows: [row("t", "n1")],
+  tableCells: values.map((value) => cell("t", "n1", "f", type, value)),
+});
+
+// Each case goes through the schema and then toAddRecords, as a tool does.
+const places = [
+  {
+    list: "fields",
+    cases: fieldTypeCases,
+    listsOf: fieldListsOf,
+    recordOf: (value: unknown) => ({ f: { value } }),
+  },
+  {
+    list: "tableCells",
+    cases: cellTypeCases,
+    listsOf: cellListsOf,
+    recordOf: (value: unknown) => ({
+      t: { value: [{ value: { f: { value } } }] },
+    }),
+  },
+];
+
 describe("toAddRecords", () => {
+  it.each(
+    places.flatMap(({ list, cases, listsOf, recordOf }) =>
+      cases.flatMap(({ type, one, two, empty }) =>
+        [
+          { values: ["a"], value: one },
+          { values: ["a", "b"], value: two },
+          { values: [""], value: empty },
+        ]
+          .filter(({ value }) => value !== undefined)
+          .map(({ values, value }) => ({
+            list,
+            type,
+            values,
+            lists: listsOf(type, values),
+            expected: recordOf(value),
+          })),
+      ),
+    ),
+  )("converts $type in $list from $values", ({ lists, expected }) => {
+    expect(
+      toAddRecords({ records: [{ record: "1" }], ...addLists.parse(lists) }),
+    ).toEqual([expected]);
+  });
+
+  it.each(
+    places.flatMap(({ list, cases, listsOf }) =>
+      cases
+        .filter(({ empty }) => empty === undefined)
+        .map(({ type }) => ({ list, type, lists: listsOf(type, [""]) })),
+    ),
+  )("rejects an emptied $type in $list", ({ list, type, lists }) => {
+    expect(issuesOf(lists)).toEqual([
+      { path: [list, 0, "value"], message: `${type} cannot be emptied` },
+    ]);
+    expect(() =>
+      toAddRecords({ records: [{ record: "1" }], ...lists }),
+    ).toThrow(`${type} cannot be emptied`);
+  });
+
   it("converts values in the shape kintone takes", () => {
     expect(
       toAddRecords({
