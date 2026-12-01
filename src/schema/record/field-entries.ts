@@ -96,11 +96,6 @@ const recordKeySchema = requiredString(
 const fieldCodeSchema = requiredString("Pass the field code").describe(
   "Field code",
 );
-const typeSchema = requiredString(
-  'Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
-).describe(
-  "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
-);
 const valueSchema = requiredString(
   'Pass one value, or "" to leave the field empty',
 ).describe(
@@ -131,11 +126,6 @@ const requireText = <T extends Readonly<Record<K, string>>, K extends string>(
   keys
     .filter((key) => item[key] === "")
     .map((key) => ({ path: [key], message: `${key} must not be ""` }));
-
-const typeIssues = (type: string, types: readonly string[]): ItemIssue[] =>
-  types.includes(type)
-    ? []
-    : [{ path: ["type"], message: `type must be one of ${types.join(", ")}` }];
 
 const valueIssues = (type: string, value: string): ItemIssue[] => {
   if (type === subtableType) {
@@ -168,19 +158,26 @@ const rowNameIssues = (row: string): ItemIssue[] =>
       ]
     : [];
 
-const fieldTypes = [...Object.keys(fieldTypeRules), subtableType];
+const typeSchema = (types: readonly string[]) =>
+  z
+    .enum(types, {
+      error: (issue) =>
+        issue.input === undefined
+          ? 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"'
+          : `type must be one of ${types.join(", ")}`,
+    })
+    .describe("Field type as returned by kintone-get-form-fields");
 
 const fieldItemSchema = withoutAdvertisedRequired(
   z.object({
     record: recordKeySchema,
     fieldCode: fieldCodeSchema,
-    type: typeSchema,
+    type: typeSchema([...Object.keys(fieldTypeRules), subtableType]),
     value: valueSchema,
   }),
 ).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "fieldCode"]),
-    ...typeIssues(item.type, fieldTypes),
     ...valueIssues(item.type, item.value),
   ]);
 });
@@ -198,22 +195,19 @@ const rowItemSchema = withoutAdvertisedRequired(
   ]);
 });
 
-const cellTypes = Object.keys(cellTypeRules);
-
 const cellItemSchema = withoutAdvertisedRequired(
   z.object({
     record: recordKeySchema,
     table: tableSchema,
     row: rowNameSchema,
     fieldCode: fieldCodeSchema,
-    type: typeSchema,
+    type: typeSchema(Object.keys(cellTypeRules)),
     value: valueSchema,
   }),
 ).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table", "row", "fieldCode"]),
     ...rowNameIssues(item.row),
-    ...typeIssues(item.type, cellTypes),
     ...valueIssues(item.type, item.value),
   ]);
 });
