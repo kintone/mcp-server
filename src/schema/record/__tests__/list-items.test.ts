@@ -321,12 +321,13 @@ describe("update lists schema", () => {
   });
 
   // update points at a record by its ID, and at an existing row by its row
-  // ID, so these keys are its own. The other keys are shared with add.
-  const updateOwnKeys: Record<string, readonly string[]> = {
-    fields: ["record"],
-    rows: ["record"],
-    tableCells: ["record", "row"],
-    deleteRows: ["record", "row"],
+  // ID, so these keys have messages of their own. The other keys are shared
+  // with add.
+  const updateMissingKeyMessages: Record<string, string> = {
+    record: 'Required. Pass the record ID as given in records, such as "1"',
+    "tableCells.row":
+      "Required. Pass the row ID from kintone-get-records, or the name of a new row as given in rows",
+    "deleteRows.row": "Required. Pass the row ID from kintone-get-records",
   };
 
   // The advertised schema leaves the keys optional, so the back half of
@@ -357,9 +358,10 @@ describe("update lists schema", () => {
     expect(issuesOf({ [list]: [rest] }, updateLists)).toEqual([
       {
         path: [list, 0, key],
-        message: updateOwnKeys[list]?.includes(key)
-          ? "Invalid input: expected string, received undefined"
-          : missingKeyMessages[key],
+        message:
+          updateMissingKeyMessages[`${list}.${key}`] ??
+          updateMissingKeyMessages[key] ??
+          missingKeyMessages[key],
       },
     ]);
   });

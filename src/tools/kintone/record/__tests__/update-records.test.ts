@@ -113,7 +113,7 @@ describe("update-records tool", () => {
 
       // The advertised schema leaves the key optional, so the back half of
       // withoutAdvertisedRequired is what rejects it.
-      it("rejects a record item without record", () => {
+      it("tells what to pass when record is missing", () => {
         expect(
           inputSchema
             .safeParse({ app: "123", records: [{ revision: "-1" }] })
@@ -121,7 +121,8 @@ describe("update-records tool", () => {
         ).toEqual([
           {
             path: ["records", 0, "record"],
-            message: "Invalid input: expected string, received undefined",
+            message:
+              'Required. Pass the ID of the record to update, such as "1"',
           },
         ]);
       });
@@ -145,8 +146,7 @@ describe("update-records tool", () => {
         expect(result.error?.issues).toEqual([
           expect.objectContaining({
             path: ["records", 0, "revision"],
-            message:
-              'revision is required. Specify "-1" to skip revision validation',
+            message: 'Required. Pass "-1" to skip revision validation',
           }),
         ]);
       });

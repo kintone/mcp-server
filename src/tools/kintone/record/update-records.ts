@@ -14,7 +14,7 @@ const revisionSchema = z
   .string({
     error: (issue) =>
       issue.input === undefined
-        ? 'revision is required. Specify "-1" to skip revision validation'
+        ? 'Required. Pass "-1" to skip revision validation'
         : undefined,
   })
   // Not .regex(): its pattern would be advertised in tools/list.
@@ -30,7 +30,12 @@ const updateRecordSchema = withoutAdvertisedRequired(
   z.object({
     // updateKey指定は対象外
     record: z
-      .string()
+      .string({
+        error: (issue) =>
+          issue.input === undefined
+            ? 'Required. Pass the ID of the record to update, such as "1"'
+            : undefined,
+      })
       .describe("Record ID to update (numeric value as string)"),
     revision: revisionSchema,
   }),

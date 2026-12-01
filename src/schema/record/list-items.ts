@@ -40,9 +40,9 @@ const recordKeySchemaOf = {
   add: requiredString(
     'Pass the name of the record as given in records, such as "1"',
   ).describe("The record the item belongs to, as named in records"),
-  update: z
-    .string()
-    .describe("The record the item belongs to: its record ID, as in records"),
+  update: requiredString(
+    'Pass the record ID as given in records, such as "1"',
+  ).describe("The record the item belongs to: its record ID, as in records"),
 } as const satisfies Record<RecordTool, z.ZodString>;
 const fieldCodeSchema = requiredString("Pass the field code").describe(
   "Field code",
@@ -174,11 +174,9 @@ const deletedRowItemSchema = withoutAdvertisedRequired(
   z.object({
     record: recordKeySchemaOf.update,
     table: tableSchema,
-    row: z
-      .string()
-      .describe(
-        "The row ID (numeric value as string) from kintone-get-records",
-      ),
+    row: requiredString("Pass the row ID from kintone-get-records").describe(
+      "The row ID (numeric value as string) from kintone-get-records",
+    ),
   }),
 ).superRefine((item, ctx) => {
   report(ctx, [
@@ -191,11 +189,11 @@ const cellTypes = Object.keys(cellTypeRules);
 
 const cellRowSchemaOf = {
   add: rowNameSchema,
-  update: z
-    .string()
-    .describe(
-      "The row ID (numeric value as string) from kintone-get-records for an existing row, or the name of a new row as given in rows",
-    ),
+  update: requiredString(
+    "Pass the row ID from kintone-get-records, or the name of a new row as given in rows",
+  ).describe(
+    "The row ID (numeric value as string) from kintone-get-records for an existing row, or the name of a new row as given in rows",
+  ),
 } as const satisfies Record<RecordTool, z.ZodString>;
 
 const cellItemSchema = (tool: RecordTool) =>
