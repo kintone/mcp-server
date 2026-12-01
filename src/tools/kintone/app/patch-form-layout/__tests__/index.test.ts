@@ -558,6 +558,30 @@ describe("patch-form-layout tool", () => {
           "updates[0]: innerHeight applies only to MULTI_LINE_TEXT and RICH_TEXT, not SPACER",
       },
       {
+        description: "a width that is not a number",
+        item: update(
+          { row: 0, column: 1, type: "SINGLE_LINE_TEXT", code: "name" },
+          { width: "abc" },
+        ),
+        message:
+          'updates[0]: width must be "" or a positive integer as string, not "abc"',
+      },
+      {
+        description: "a height of 0",
+        item: update({ row: 1, column: 0, type: "SPACER" }, { height: "0" }),
+        message:
+          'updates[0]: height must be "" or a positive integer as string, not "0"',
+      },
+      {
+        description: "an innerHeight that is not an integer",
+        item: update(
+          { row: 2, column: 0, type: "MULTI_LINE_TEXT", code: "memo" },
+          { innerHeight: "1.5" },
+        ),
+        message:
+          'updates[0]: innerHeight must be "" or a positive integer as string, not "1.5"',
+      },
+      {
         description: "an update that changes nothing",
         item: update({ row: 0, column: 0, type: "LABEL" }, {}),
         message:
@@ -799,6 +823,12 @@ describe("patch-form-layout tool", () => {
         item: add("HR", { innerHeight: "10" }, { toRow: 0 }),
         message:
           "adds[0]: innerHeight applies only to MULTI_LINE_TEXT and RICH_TEXT, not HR",
+      },
+      {
+        description: "a height that is not a number",
+        item: add("SPACER", { height: "-10" }, { toRow: 0 }),
+        message:
+          'adds[0]: height must be "" or a positive integer as string, not "-10"',
       },
       {
         description: "an element in a SUBTABLE",

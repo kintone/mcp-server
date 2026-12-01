@@ -33,6 +33,7 @@ export type InnerRowForParameter = Extract<RowForParameter, { type: "ROW" }>;
 export type FieldForParameter = InnerRowForParameter["fields"][number];
 
 const elementTypes = ["LABEL", "SPACER", "HR"];
+const sizeKeys = ["width", "height", "innerHeight"] as const;
 
 interface NewRow {
   readonly target: RowTarget;
@@ -69,7 +70,7 @@ const nested = <K, L, V>(map: Map<K, Map<L, V>>, key: K) => {
 };
 
 /**
- * Checks that each non-empty value applies to the element type.
+ * Checks that each size is "" or a positive integer, and that each non-empty value applies to the element type.
  *
  * @param type - Type of the element the values are for
  * @param item - Values of the item
@@ -77,6 +78,11 @@ const nested = <K, L, V>(map: Map<K, Map<L, V>>, key: K) => {
  */
 const checkValues = (type: string, item: Values): string[] =>
   [
+    ...sizeKeys.map((key) =>
+      item[key] === "" || /^[1-9][0-9]*$/.test(item[key])
+        ? undefined
+        : `${key} must be "" or a positive integer as string, not "${item[key]}"`,
+    ),
     item.label !== "" && type !== "LABEL"
       ? `label applies only to LABEL, not ${type}`
       : undefined,
