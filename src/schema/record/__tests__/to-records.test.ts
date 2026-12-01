@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { tablesToRead, toAddRecords, toUpdateRecords } from "../to-records.js";
-import { addLists, cell, field, issuesOf, row } from "./utils.js";
+import { addLists, cell, field, issuesOf, row, updateLists } from "./utils.js";
 
 interface TypeCase {
   readonly type: string;
@@ -415,5 +415,88 @@ describe("toUpdateRecords", () => {
         'deleteRows[0].row "999" is not a row of "items" in record "1". Read the record again with kintone-get-records',
       ].join("\n"),
     );
+  });
+});
+
+// update takes the types a call can change, and its cells point at an
+// existing row by the row ID. Each case goes through the schema, then
+// tablesToRead and toUpdateRecords, as the tool does.
+const updatePlaces = [
+  {
+    list: "fields",
+    listsOf: fieldListsOf,
+    revision: "-1",
+    recordOf: (value: unknown) => ({ f: { value } }),
+  },
+  {
+    list: "tableCells",
+    listsOf: (type: string, values: readonly string[]) => ({
+      tableCells: values.map((value) => cell("t", "101", "f", type, value)),
+    }),
+    revision: "7",
+    recordOf: (value: unknown) => ({
+      t: { value: [{ id: "101", value: { f: { value } } }] },
+    }),
+  },
+];
+
+const updateRecordsOf = (lists: object) => {
+  const parsed = {
+    records: [{ record: "1", revision: "-1" }],
+    ...updateLists.parse(lists),
+  };
+  const read = { revision: "7", rowIds: new Map([["t", ["101"]]]) };
+  return toUpdateRecords(
+    parsed,
+    new Map([...tablesToRead(parsed).keys()].map((record) => [record, read])),
+  );
+};
+
+describe("toUpdateRecords with each type", () => {
+  it.each(
+    updatePlaces.flatMap(({ list, listsOf, revision, recordOf }) =>
+      cellTypeCases.flatMap(({ type, one, two, empty }) =>
+        [
+          { values: ["a"], value: one },
+          { values: ["a", "b"], value: two },
+          { values: [""], value: empty },
+        ]
+          .filter(({ value }) => value !== undefined)
+          .map(({ values, value }) => ({
+            list,
+            type,
+            values,
+            lists: listsOf(type, values),
+            expected: { id: "1", revision, record: recordOf(value) },
+          })),
+      ),
+    ),
+  )("converts $type in $list from $values", ({ lists, expected }) => {
+    expect(updateRecordsOf(lists)).toEqual([expected]);
+  });
+
+  it.each(
+    updatePlaces.flatMap(({ list, listsOf }) =>
+      cellTypeCases
+        .filter(({ empty }) => empty === undefined)
+        .map(({ type }) => ({ list, type, lists: listsOf(type, [""]) })),
+    ),
+  )("rejects an emptied $type in $list", ({ list, type, lists }) => {
+    expect(issuesOf(lists, updateLists)).toEqual([
+      { path: [list, 0, "value"], message: `${type} cannot be emptied` },
+    ]);
+  });
+
+  it.each(
+    fieldTypeCases
+      .filter(({ type }) => !cellTypeCases.some((c) => c.type === type))
+      .map(({ type }) => type),
+  )("rejects %s in fields, which only add takes", (type) => {
+    expect(issuesOf(fieldListsOf(type, ["a"]), updateLists)).toEqual([
+      {
+        path: ["fields", 0, "type"],
+        message: `type must be one of ${cellTypeCases.map((c) => c.type).join(", ")}, SUBTABLE`,
+      },
+    ]);
   });
 });
