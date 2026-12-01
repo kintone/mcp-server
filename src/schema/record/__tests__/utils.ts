@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { addRecordListsShape } from "../list-items.js";
+import { addRecordListsShape, updateRecordListsShape } from "../list-items.js";
 
 export const addLists = z.object(addRecordListsShape);
+export const updateLists = z.object(updateRecordListsShape);
 
 export const field = (
   fieldCode: string,
@@ -30,8 +31,8 @@ export const cell = (
   record = "1",
 ) => ({ record, table, row: rowName, fieldCode, type, value });
 
-export const issuesOf = (lists: object) =>
-  addLists.safeParse(lists).error?.issues.map(({ path, message }) => ({
+export const issuesOf = (lists: object, schema: z.ZodType = addLists) =>
+  schema.safeParse(lists).error?.issues.map(({ path, message }) => ({
     path,
     message,
   }));

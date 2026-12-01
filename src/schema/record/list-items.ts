@@ -10,6 +10,9 @@ import {
 } from "./field-values.js";
 import type { FieldValue, NonEmpty } from "./field-values.js";
 
+/** The record tool that receives the lists. */
+export type RecordTool = "add" | "update";
+
 // Some MCP clients turn arrays into tables whose columns take one type, drop
 // keys that hold an empty array, and stop when the items of an array differ.
 // So the lists sit at the top level, every item has only string values, nothing
@@ -23,9 +26,24 @@ const requiredString = (whenMissing: string) =>
       issue.input === undefined ? `Required. ${whenMissing}` : undefined,
   });
 
-const recordKeySchema = requiredString(
-  'Pass the name of the record as given in records, such as "1"',
-).describe("The record the item belongs to, as named in records");
+// kintone sets CREATED_TIME, UPDATED_TIME, CREATOR, and MODIFIER only when a
+// record is added.
+const fieldTypesOf = {
+  add: [...Object.keys(fieldTypeRules), subtableType],
+  update: [...Object.keys(cellTypeRules), subtableType],
+} as const satisfies Record<RecordTool, readonly string[]>;
+
+// A number is kept for the ID of an existing row, so a new row takes a name.
+export const isRowId = (row: string) => /^\d+$/.test(row);
+
+const recordKeySchemaOf = {
+  add: requiredString(
+    'Pass the name of the record as given in records, such as "1"',
+  ).describe("The record the item belongs to, as named in records"),
+  update: z
+    .string()
+    .describe("The record the item belongs to: its record ID, as in records"),
+} as const satisfies Record<RecordTool, z.ZodString>;
 const fieldCodeSchema = requiredString("Pass the field code").describe(
   "Field code",
 );
@@ -79,9 +97,8 @@ const valueIssues = (type: string, value: string): ItemIssue[] => {
     : [];
 };
 
-// A number is kept for the ID of an existing row, so a new row takes a name.
 const rowNameIssues = (row: string): ItemIssue[] =>
-  /^\d+$/.test(row)
+  isRowId(row)
     ? [
         {
           path: ["row"],
@@ -101,49 +118,105 @@ const typeSchema = (types: readonly string[]) =>
     })
     .describe("Field type as returned by kintone-get-form-fields");
 
-const fieldItemSchema = withoutAdvertisedRequired(
+// update takes type as a string and checks it in the refinement.
+const stringTypeSchema = requiredString(
+  'Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
+).describe(
+  "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
+);
+
+const typeIssues = (type: string, types: readonly string[]): ItemIssue[] =>
+  types.includes(type)
+    ? []
+    : [{ path: ["type"], message: `type must be one of ${types.join(", ")}` }];
+
+const rowIdIssues = (row: string): ItemIssue[] =>
+  isRowId(row)
+    ? []
+    : [
+        {
+          path: ["row"],
+          message: "row must be a row ID (numeric value as string)",
+        },
+      ];
+
+const fieldItemSchema = (tool: RecordTool) =>
+  withoutAdvertisedRequired(
+    z.object({
+      record: recordKeySchemaOf[tool],
+      fieldCode: fieldCodeSchema,
+      type: tool === "add" ? typeSchema(fieldTypesOf.add) : stringTypeSchema,
+      value: valueSchema,
+    }),
+  ).superRefine((item, ctx) => {
+    report(ctx, [
+      ...requireText(item, ["record", "fieldCode"]),
+      ...(tool === "update" ? typeIssues(item.type, fieldTypesOf.update) : []),
+      ...valueIssues(item.type, item.value),
+    ]);
+  });
+
+const rowItemSchema = (tool: RecordTool) =>
+  withoutAdvertisedRequired(
+    z.object({
+      record: recordKeySchemaOf[tool],
+      table: tableSchema,
+      row: rowNameSchema,
+    }),
+  ).superRefine((item, ctx) => {
+    report(ctx, [
+      ...requireText(item, ["record", "table", "row"]),
+      ...rowNameIssues(item.row),
+    ]);
+  });
+
+const deletedRowItemSchema = withoutAdvertisedRequired(
   z.object({
-    record: recordKeySchema,
-    fieldCode: fieldCodeSchema,
-    type: typeSchema([...Object.keys(fieldTypeRules), subtableType]),
-    value: valueSchema,
+    record: recordKeySchemaOf.update,
+    table: tableSchema,
+    row: z
+      .string()
+      .describe(
+        "The row ID (numeric value as string) from kintone-get-records",
+      ),
   }),
 ).superRefine((item, ctx) => {
   report(ctx, [
-    ...requireText(item, ["record", "fieldCode"]),
-    ...valueIssues(item.type, item.value),
+    ...requireText(item, ["record", "table"]),
+    ...rowIdIssues(item.row),
   ]);
 });
 
-const rowItemSchema = withoutAdvertisedRequired(
-  z.object({
-    record: recordKeySchema,
-    table: tableSchema,
-    row: rowNameSchema,
-  }),
-).superRefine((item, ctx) => {
-  report(ctx, [
-    ...requireText(item, ["record", "table", "row"]),
-    ...rowNameIssues(item.row),
-  ]);
-});
+const cellTypes = Object.keys(cellTypeRules);
 
-const cellItemSchema = withoutAdvertisedRequired(
-  z.object({
-    record: recordKeySchema,
-    table: tableSchema,
-    row: rowNameSchema,
-    fieldCode: fieldCodeSchema,
-    type: typeSchema(Object.keys(cellTypeRules)),
-    value: valueSchema,
-  }),
-).superRefine((item, ctx) => {
-  report(ctx, [
-    ...requireText(item, ["record", "table", "row", "fieldCode"]),
-    ...rowNameIssues(item.row),
-    ...valueIssues(item.type, item.value),
-  ]);
-});
+const cellRowSchemaOf = {
+  add: rowNameSchema,
+  update: z
+    .string()
+    .describe(
+      "The row ID (numeric value as string) from kintone-get-records for an existing row, or the name of a new row as given in rows",
+    ),
+} as const satisfies Record<RecordTool, z.ZodString>;
+
+const cellItemSchema = (tool: RecordTool) =>
+  withoutAdvertisedRequired(
+    z.object({
+      record: recordKeySchemaOf[tool],
+      table: tableSchema,
+      row: cellRowSchemaOf[tool],
+      fieldCode: fieldCodeSchema,
+      type: tool === "add" ? typeSchema(cellTypes) : stringTypeSchema,
+      value: valueSchema,
+    }),
+  ).superRefine((item, ctx) => {
+    report(ctx, [
+      ...requireText(item, ["record", "table", "row", "fieldCode"]),
+      // In an update, a number points at an existing row.
+      ...(tool === "add" ? rowNameIssues(item.row) : []),
+      ...(tool === "update" ? typeIssues(item.type, cellTypes) : []),
+      ...valueIssues(item.type, item.value),
+    ]);
+  });
 
 export interface ValueItem extends FieldValue {
   readonly record: string;
@@ -216,14 +289,29 @@ const reportRepeatedRows = (
   });
 };
 
-/**
- * The optional lists that carry the values of the records to add: `fields`
- * outside SUBTABLEs, and `rows` and `tableCells` for SUBTABLEs. Each item
- * points at a record by the name given in `records`.
- */
-export const addRecordListsShape = {
-  fields: z
-    .array(fieldItemSchema)
+const descriptionsOf = {
+  add: {
+    fields:
+      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value. value "" leaves the field empty (RADIO_BUTTON, CREATOR, MODIFIER, CREATED_TIME, and UPDATED_TIME cannot be emptied). Leave the list out when there are none',
+    rows: 'SUBTABLE rows in order: { record, table, row }, where row is a name such as "n1". Every row that has cells in tableCells must be listed. Leave the list out when there are no rows',
+    tableCells:
+      "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }, with the row as named in rows. Values work as in fields. Leave the list out when there are none",
+  },
+  update: {
+    fields:
+      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value; the values replace the current ones. value "" empties the field (RADIO_BUTTON cannot be emptied). { type: "SUBTABLE", value: "" } removes every row of a SUBTABLE. Leave the list out when there are none',
+    rows: 'New SUBTABLE rows to add after the existing rows, in order: { record, table, row }, where row is a name such as "n1". Leave the list out when there are none',
+    tableCells:
+      "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }. Values work as in fields. Cells and rows you leave out keep their values. Leave the list out when there are none",
+  },
+} as const satisfies Record<
+  RecordTool,
+  Readonly<Record<"fields" | "rows" | "tableCells", string>>
+>;
+
+const fieldsSchema = (tool: RecordTool) =>
+  z
+    .array(fieldItemSchema(tool))
     .superRefine((items, ctx) => {
       reportValueGroups(
         items,
@@ -232,18 +320,18 @@ export const addRecordListsShape = {
       );
     })
     .optional()
-    .describe(
-      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value. value "" leaves the field empty (RADIO_BUTTON, CREATOR, MODIFIER, CREATED_TIME, and UPDATED_TIME cannot be emptied). Leave the list out when there are none',
-    ),
-  rows: z
-    .array(rowItemSchema)
+    .describe(descriptionsOf[tool].fields);
+
+const rowsSchema = (tool: RecordTool) =>
+  z
+    .array(rowItemSchema(tool))
     .superRefine(reportRepeatedRows)
     .optional()
-    .describe(
-      'SUBTABLE rows in order: { record, table, row }, where row is a name such as "n1". Every row that has cells in tableCells must be listed. Leave the list out when there are no rows',
-    ),
-  tableCells: z
-    .array(cellItemSchema)
+    .describe(descriptionsOf[tool].rows);
+
+const tableCellsSchema = (tool: RecordTool) =>
+  z
+    .array(cellItemSchema(tool))
     .superRefine((items, ctx) => {
       reportValueGroups(
         items,
@@ -253,7 +341,33 @@ export const addRecordListsShape = {
       );
     })
     .optional()
+    .describe(descriptionsOf[tool].tableCells);
+
+/**
+ * The optional lists that carry the values of the records to add: `fields`
+ * outside SUBTABLEs, and `rows` and `tableCells` for SUBTABLEs. Each item
+ * points at a record by the name given in `records`.
+ */
+export const addRecordListsShape = {
+  fields: fieldsSchema("add"),
+  rows: rowsSchema("add"),
+  tableCells: tableCellsSchema("add"),
+};
+
+/**
+ * The optional lists that carry the values to change: `fields` outside
+ * SUBTABLEs, and `rows`, `tableCells`, and `deleteRows` for SUBTABLEs. Each
+ * item points at a record by the record ID given in `records`.
+ */
+export const updateRecordListsShape = {
+  fields: fieldsSchema("update"),
+  rows: rowsSchema("update"),
+  tableCells: tableCellsSchema("update"),
+  deleteRows: z
+    .array(deletedRowItemSchema)
+    .superRefine(reportRepeatedRows)
+    .optional()
     .describe(
-      "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }, with the row as named in rows. Values work as in fields. Leave the list out when there are none",
+      "Existing SUBTABLE rows to delete: { record, table, row }, where row is the row ID from kintone-get-records. Rows not listed here are kept. Leave the list out when there are none",
     ),
 };

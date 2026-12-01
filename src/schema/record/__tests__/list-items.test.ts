@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { addLists, cell, field, issuesOf, row } from "./utils.js";
+import { addLists, cell, field, issuesOf, row, updateLists } from "./utils.js";
 
 const fieldTypes =
   "SINGLE_LINE_TEXT, MULTI_LINE_TEXT, RICH_TEXT, LINK, NUMBER, DATE, TIME, DATETIME, DROP_DOWN, RADIO_BUTTON, CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, GROUP_SELECT";
@@ -243,5 +243,97 @@ describe("record lists schema", () => {
     expect(
       Object.values(advertised.properties).map(({ items }) => items.required),
     ).toEqual([undefined, undefined, undefined]);
+  });
+});
+
+describe("update lists schema", () => {
+  it("accepts lists that are left out or empty", () => {
+    expect(issuesOf({}, updateLists)).toBeUndefined();
+    expect(
+      issuesOf(
+        { fields: [], rows: [], tableCells: [], deleteRows: [] },
+        updateLists,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("accepts row IDs in cells and deleted rows", () => {
+    expect(
+      issuesOf(
+        {
+          fields: [field("items", "SUBTABLE", "")],
+          rows: [row("lines", "n1")],
+          tableCells: [
+            cell("lines", "101", "qty", "NUMBER", "3"),
+            cell("lines", "n1", "qty", "NUMBER", "4"),
+          ],
+          deleteRows: [row("lines", "102")],
+        },
+        updateLists,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    {
+      description: "a field that only add takes",
+      lists: { fields: [field("creator", "CREATOR", "user1")] },
+      path: ["fields", 0, "type"],
+      message: `type must be one of ${fieldTypes}, SUBTABLE`,
+    },
+    {
+      description: "a new row with a number",
+      lists: { rows: [row("items", "3")] },
+      path: ["rows", 0, "row"],
+      message: 'row must be a name for a new row such as "n1", not a number',
+    },
+    {
+      description: "a deleted row with a name",
+      lists: { deleteRows: [row("items", "n1")] },
+      path: ["deleteRows", 0, "row"],
+      message: "row must be a row ID (numeric value as string)",
+    },
+    {
+      description: "a deleted row without a table",
+      lists: { deleteRows: [row("", "5")] },
+      path: ["deleteRows", 0, "table"],
+      message: 'table must not be ""',
+    },
+    {
+      description: "a deleted row given twice",
+      lists: { deleteRows: [row("items", "5"), row("items", "5")] },
+      path: ["deleteRows", 1, "row"],
+      message: 'Row "5" of "items" is given more than once',
+    },
+    {
+      description: "a cell of an existing row given twice",
+      lists: {
+        tableCells: [
+          cell("items", "101", "qty", "NUMBER", "1"),
+          cell("items", "101", "qty", "NUMBER", "2"),
+        ],
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "qty" takes one value but is given more than once',
+    },
+  ])("rejects $description", ({ lists, path, message }) => {
+    expect(issuesOf(lists, updateLists)).toEqual([{ path, message }]);
+  });
+
+  it("does not advertise required keys of items or required lists", () => {
+    const advertised = z
+      .object({
+        required: z.array(z.string()).optional(),
+        properties: z.record(
+          z.string(),
+          z.object({ items: z.looseObject({}) }),
+        ),
+      })
+      .parse(z.toJSONSchema(updateLists, { io: "input" }));
+
+    expect(advertised.required).toBeUndefined();
+    expect(
+      Object.values(advertised.properties).map(({ items }) => items.required),
+    ).toEqual([undefined, undefined, undefined, undefined]);
   });
 });

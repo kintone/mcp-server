@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toAddRecords } from "../to-records.js";
+import { tablesToRead, toAddRecords, toUpdateRecords } from "../to-records.js";
 import { addLists, cell, field, issuesOf, row } from "./utils.js";
 
 interface TypeCase {
@@ -227,6 +227,192 @@ describe("toAddRecords", () => {
         'rows[1].record "2" is not in records',
         'tableCells[0].record "2" is not in records',
         'rows[0].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells',
+      ].join("\n"),
+    );
+  });
+});
+
+describe("tablesToRead", () => {
+  it("returns the SUBTABLEs whose rows change, by record", () => {
+    expect(
+      tablesToRead({
+        records: [{ record: "1" }, { record: "2" }, { record: "3" }],
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", "x", "2"),
+          field("items", "SUBTABLE", "", "3"),
+        ],
+        rows: [row("items", "n1")],
+        tableCells: [cell("notes", "7", "memo", "SINGLE_LINE_TEXT", "m")],
+        deleteRows: [row("lines", "5")],
+      }),
+    ).toEqual(new Map([["1", ["items", "notes", "lines"]]]));
+  });
+
+  it("lists every problem in how the lists point at each other", () => {
+    expect(() =>
+      tablesToRead({
+        records: [{ record: "1" }, { record: "2" }],
+        fields: [field("items", "SUBTABLE", "")],
+        tableCells: [
+          cell("lines", "5", "qty", "NUMBER", "1"),
+          cell("lines", "n1", "qty", "NUMBER", "1"),
+        ],
+        deleteRows: [row("lines", "5"), row("items", "6"), row("x", "1", "9")],
+      }),
+    ).toThrow(
+      [
+        'deleteRows[2].record "9" is not in records',
+        'tableCells[1].row "n1" of "lines" is not in rows. List every new row in rows',
+        'tableCells[0].row "5" of "lines" is also in deleteRows',
+        'deleteRows[1].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows, tableCells, and deleteRows',
+        'Record "2" has nothing to update. Give its values in fields, rows, tableCells, or deleteRows',
+      ].join("\n"),
+    );
+  });
+});
+
+describe("toUpdateRecords", () => {
+  const current = new Map([
+    [
+      "1",
+      {
+        revision: "7",
+        rowIds: new Map([["items", ["101", "102", "103"]]]),
+      },
+    ],
+  ]);
+
+  it("keeps the current rows that are not deleted and adds new rows last", () => {
+    expect(
+      toUpdateRecords(
+        {
+          records: [{ record: "1", revision: "-1" }],
+          fields: [field("title", "SINGLE_LINE_TEXT", "x")],
+          rows: [row("items", "n2"), row("items", "n1")],
+          tableCells: [
+            cell("items", "102", "qty", "NUMBER", "9"),
+            cell("items", "n1", "name", "SINGLE_LINE_TEXT", "new"),
+          ],
+          deleteRows: [row("items", "103")],
+        },
+        current,
+      ),
+    ).toEqual([
+      {
+        id: "1",
+        revision: "7",
+        record: {
+          title: { value: "x" },
+          items: {
+            value: [
+              { id: "101", value: {} },
+              { id: "102", value: { qty: { value: "9" } } },
+              { value: {} },
+              { value: { name: { value: "new" } } },
+            ],
+          },
+        },
+      },
+    ]);
+  });
+
+  it("sends an empty list when every current row is deleted", () => {
+    expect(
+      toUpdateRecords(
+        {
+          records: [{ record: "1", revision: "7" }],
+          deleteRows: [
+            row("items", "101"),
+            row("items", "102"),
+            row("items", "103"),
+          ],
+        },
+        current,
+      ),
+    ).toEqual([{ id: "1", revision: "7", record: { items: { value: [] } } }]);
+  });
+
+  it("passes the revision through when no SUBTABLE rows change", () => {
+    expect(
+      toUpdateRecords(
+        {
+          records: [
+            { record: "2", revision: "-1" },
+            { record: "3", revision: "4" },
+          ],
+          fields: [
+            field("title", "SINGLE_LINE_TEXT", "x", "2"),
+            field("items", "SUBTABLE", "", "3"),
+          ],
+        },
+        new Map(),
+      ),
+    ).toEqual([
+      { id: "2", revision: "-1", record: { title: { value: "x" } } },
+      { id: "3", revision: "4", record: { items: { value: [] } } },
+    ]);
+  });
+
+  it.each(["7", "007"])(
+    "takes revision %j as the revision of the record read",
+    (revision) => {
+      expect(
+        toUpdateRecords(
+          {
+            records: [{ record: "1", revision }],
+            deleteRows: [row("items", "103")],
+          },
+          current,
+        ),
+      ).toEqual([
+        {
+          id: "1",
+          revision: "7",
+          record: {
+            items: {
+              value: [
+                { id: "101", value: {} },
+                { id: "102", value: {} },
+              ],
+            },
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each(["6", "006", "70"])(
+    "rejects revision %j, which differs from the revision of the record read",
+    (revision) => {
+      expect(() =>
+        toUpdateRecords(
+          {
+            records: [{ record: "1", revision }],
+            deleteRows: [row("items", "103")],
+          },
+          current,
+        ),
+      ).toThrow(
+        `records[0].revision "${revision}" does not match the current revision "7" of record "1". Read the record again with kintone-get-records`,
+      );
+    },
+  );
+
+  it("rejects a revision that differs from the record read, and a row ID that the record does not have", () => {
+    expect(() =>
+      toUpdateRecords(
+        {
+          records: [{ record: "1", revision: "6" }],
+          tableCells: [cell("items", "998", "qty", "NUMBER", "1")],
+          deleteRows: [row("items", "999")],
+        },
+        current,
+      ),
+    ).toThrow(
+      [
+        'records[0].revision "6" does not match the current revision "7" of record "1". Read the record again with kintone-get-records',
+        'tableCells[0].row "998" is not a row of "items" in record "1". Read the record again with kintone-get-records',
+        'deleteRows[0].row "999" is not a row of "items" in record "1". Read the record again with kintone-get-records',
       ].join("\n"),
     );
   });
