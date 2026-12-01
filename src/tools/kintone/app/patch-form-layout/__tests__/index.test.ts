@@ -574,18 +574,11 @@ describe("patch-form-layout tool", () => {
   });
 
   describe("revision", () => {
-    it('skips the check for "-1" in a call with only updates and writes back with the read revision', async () => {
-      await callPatch({
-        revision: "-1",
-        updates: [
-          update({ row: 1, column: 0, type: "SPACER" }, { height: "1" }),
-        ],
-      });
-
-      expect(mockUpdateFormLayout.mock.calls[0][0].revision).toBe("5");
-    });
-
     it.each([
+      {
+        list: "updates",
+        item: update({ row: 1, column: 0, type: "SPACER" }, { height: "1" }),
+      },
       { list: "adds", item: add("HR", {}, { toRow: 0 }) },
       { list: "removes", item: remove({ row: 1, column: 0, type: "SPACER" }) },
       {
@@ -601,7 +594,7 @@ describe("patch-form-layout tool", () => {
       async ({ list, item }) => {
         await expectRejected(
           { revision: "-1", [list]: [item] },
-          'Revision "-1" is accepted only when the call has nothing but updates. Pass the revision returned by kintone-get-form-layout with preview: true.',
+          'Revision "-1" is not accepted. Pass the revision returned by kintone-get-form-layout with preview: true.',
         );
         expect(mockGetFormLayout).not.toHaveBeenCalled();
       },

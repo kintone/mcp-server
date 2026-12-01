@@ -26,7 +26,7 @@ const inputSchema = {
   revision: z
     .string()
     .describe(
-      'Revision returned by kintone-get-form-layout with preview: true. If it does not match the current revision of the preview layout, nothing is changed. "-1" skips the check, and is accepted only when the call has nothing but updates.',
+      'Revision returned by kintone-get-form-layout with preview: true. If it does not match the current revision of the preview layout, nothing is changed. "-1" is not accepted.',
     ),
   updates: z
     .array(withoutAdvertisedRequired(updateSchema))
@@ -91,22 +91,26 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
   },
   { client },
 ) => {
-  const structural =
-    adds.length + removes.length + moves.length + rowMoves.length;
-  if (structural + updates.length === 0) {
+  const items =
+    updates.length +
+    adds.length +
+    removes.length +
+    moves.length +
+    rowMoves.length;
+  if (items === 0) {
     throw new Error(
       "Nothing to change. Give at least one item in updates, adds, removes, moves or rowMoves.",
     );
   }
-  if (structural > 0 && revision === "-1") {
+  if (revision === "-1") {
     throw new Error(
-      'Revision "-1" is accepted only when the call has nothing but updates. ' +
+      'Revision "-1" is not accepted. ' +
         "Pass the revision returned by kintone-get-form-layout with preview: true.",
     );
   }
 
   const current = await client.app.getFormLayout({ app, preview: true });
-  if (revision !== "-1" && revision !== current.revision) {
+  if (revision !== current.revision) {
     throw new Error(
       `Revision ${revision} does not match the current revision ${current.revision} of the preview layout. ` +
         "Read the layout again with kintone-get-form-layout with preview: true, and point at the elements in that result.",
