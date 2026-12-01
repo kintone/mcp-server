@@ -189,6 +189,17 @@ describe("record lists schema", () => {
     expect(issuesOf(lists)).toEqual([{ path, message }]);
   });
 
+  // A missing key gets a message that says what to send.
+  const missingKeyMessages: Record<string, string> = {
+    record:
+      'Required. Pass the name of the record as given in records, such as "1"',
+    fieldCode: "Required. Pass the field code",
+    type: 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
+    value: 'Required. Pass one value, or "" to leave the field empty',
+    table: "Required. Pass the field code of the SUBTABLE",
+    row: 'Required. Pass a name for the row, such as "n1", the same in rows and tableCells',
+  };
+
   // The advertised schema leaves the keys optional, so the back half of
   // withoutAdvertisedRequired is what rejects a missing key.
   it.each([
@@ -210,10 +221,7 @@ describe("record lists schema", () => {
   ])("rejects an item of $list without $key", ({ list, item, key }) => {
     const { [key]: _omitted, ...rest } = item as Record<string, string>;
     expect(issuesOf({ [list]: [rest] })).toEqual([
-      {
-        path: [list, 0, key],
-        message: "Invalid input: expected string, received undefined",
-      },
+      { path: [list, 0, key], message: missingKeyMessages[key] },
     ]);
   });
 

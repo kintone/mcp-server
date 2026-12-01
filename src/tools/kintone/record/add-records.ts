@@ -10,7 +10,12 @@ import type { KintoneToolCallback } from "../../types/tool.js";
 const addRecordSchema = withoutAdvertisedRequired(
   z.object({
     record: z
-      .string()
+      .string({
+        error: (issue) =>
+          issue.input === undefined
+            ? 'Required. Pass a name for the record, such as "1"'
+            : undefined,
+      })
       .describe(
         'A name for the record, such as "1". The other lists point at the record by this name',
       ),

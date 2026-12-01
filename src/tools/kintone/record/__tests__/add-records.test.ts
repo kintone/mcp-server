@@ -153,7 +153,7 @@ describe("add-records tool", () => {
         ).toEqual([
           {
             path: ["records", 0, "record"],
-            message: "Invalid input: expected string, received undefined",
+            message: 'Required. Pass a name for the record, such as "1"',
           },
         ]);
       });

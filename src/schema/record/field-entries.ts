@@ -82,24 +82,36 @@ type FieldType = keyof typeof fieldTypeRules;
 const isFieldType = (type: string): type is FieldType =>
   Object.hasOwn(fieldTypeRules, type);
 
-const recordKeySchema = z
-  .string()
-  .describe("The record the item belongs to, as named in records");
-const fieldCodeSchema = z.string().describe("Field code");
-const typeSchema = z
-  .string()
-  .describe(
-    "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
-  );
-const valueSchema = z
-  .string()
-  .describe(
-    'One value: text, a number as a numeric string (e.g. "123.45"), DATE as "YYYY-MM-DD", TIME as "HH:mm", DATETIME, CREATED_TIME, and UPDATED_TIME as ISO 8601 (e.g. "2025-01-01T13:30:00Z"), one option, or one user login name, organization code, or group code. "" empties the field',
-  );
-const tableSchema = z.string().describe("Field code of the SUBTABLE");
-const rowNameSchema = z
-  .string()
-  .describe('A name for the row, such as "n1", as given in rows');
+// The advertised schema leaves the keys optional, so a missing key is caught
+// after the call is sent. The message says what to send instead.
+const requiredString = (whenMissing: string) =>
+  z.string({
+    error: (issue) =>
+      issue.input === undefined ? `Required. ${whenMissing}` : undefined,
+  });
+
+const recordKeySchema = requiredString(
+  'Pass the name of the record as given in records, such as "1"',
+).describe("The record the item belongs to, as named in records");
+const fieldCodeSchema = requiredString("Pass the field code").describe(
+  "Field code",
+);
+const typeSchema = requiredString(
+  'Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
+).describe(
+  "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
+);
+const valueSchema = requiredString(
+  'Pass one value, or "" to leave the field empty',
+).describe(
+  'One value: text, a number as a numeric string (e.g. "123.45"), DATE as "YYYY-MM-DD", TIME as "HH:mm", DATETIME, CREATED_TIME, and UPDATED_TIME as ISO 8601 (e.g. "2025-01-01T13:30:00Z"), one option, or one user login name, organization code, or group code. "" empties the field',
+);
+const tableSchema = requiredString(
+  "Pass the field code of the SUBTABLE",
+).describe("Field code of the SUBTABLE");
+const rowNameSchema = requiredString(
+  'Pass a name for the row, such as "n1", the same in rows and tableCells',
+).describe('A name for the row, such as "n1", as given in rows');
 
 interface ItemIssue {
   readonly path: ReadonlyArray<string | number>;
