@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { z } from "zod";
+import { addSchema, moveSchema } from "../../../../../schema/app/index.js";
 import { patchFormLayout } from "../index.js";
 import { createMockClient } from "../../../../../__tests__/utils.js";
 
@@ -209,6 +210,21 @@ describe("patch-form-layout tool", () => {
                 : 'Every key of an item is required. Give "" for a key that is not used.',
           }),
         ]);
+      },
+    );
+
+    it.each([
+      { list: "adds", shape: addSchema.shape },
+      { list: "moves", shape: moveSchema.shape },
+    ])(
+      "explains toType and toCode of $list items for a new row",
+      ({ shape }) => {
+        expect(shape.toType.description).toContain(
+          "When toNewRow is used: type of the row toRow (ROW, GROUP or SUBTABLE)",
+        );
+        expect(shape.toCode.description).toContain(
+          'When toNewRow is used: field code of the row toRow ("" for a ROW)',
+        );
       },
     );
 

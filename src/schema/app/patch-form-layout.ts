@@ -72,6 +72,12 @@ const rowDestination = {
 
 const elementDestination = {
   ...rowDestination,
+  toType: itemString().describe(
+    'When toNewRow is "": type of the element now at toColumn of the row toRow, which ends up after the moved or added item, as returned by kintone-get-form-layout. When toNewRow is used: type of the row toRow (ROW, GROUP or SUBTABLE). "" at the end. The call fails if it does not match',
+  ),
+  toCode: itemString().describe(
+    'When toNewRow is "": field code of the element now at toColumn of the row toRow ("" for LABEL, SPACER and HR). When toNewRow is used: field code of the row toRow ("" for a ROW). "" at the end. The call fails if it does not match',
+  ),
   toColumn: itemIndex().describe(
     'When toNewRow is "": 0-based index in the fields of the row toRow, equal to the number of fields for the end. Otherwise: 0-based order in the new row',
   ),

@@ -48,7 +48,7 @@ const inputSchema = {
     .array(withoutAdvertisedRequired(moveSchema))
     .optional()
     .describe(
-      'Elements to move. Elements in a SUBTABLE can only be reordered within it. Example: {"group":"","row":3,"column":0,"type":"NUMBER","code":"amount","toGroup":"","toRow":1,"toColumn":1,"toNewRow":"","toType":"","toCode":""}',
+      'Elements to move. Elements in a SUBTABLE can only be reordered within it. The example puts the element in a new row before row 1, which is a ROW. Example: {"group":"","row":3,"column":0,"type":"NUMBER","code":"amount","toGroup":"","toRow":1,"toColumn":0,"toNewRow":"n1","toType":"ROW","toCode":""}',
     ),
   rowMoves: z
     .array(withoutAdvertisedRequired(rowMoveSchema))
