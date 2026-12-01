@@ -366,6 +366,26 @@ describe("update lists schema", () => {
     ]);
   });
 
+  it("shows the accepted types of fields and tableCells as an enum", () => {
+    const itemType = z.object({
+      items: z.object({ properties: z.object({ type: z.looseObject({}) }) }),
+    });
+    const { properties } = z
+      .object({
+        properties: z.object({ fields: itemType, tableCells: itemType }),
+      })
+      .parse(z.toJSONSchema(updateLists, { io: "input" }));
+
+    expect(properties.fields.items.properties.type).toMatchObject({
+      type: "string",
+      enum: `${fieldTypes}, SUBTABLE`.split(", "),
+    });
+    expect(properties.tableCells.items.properties.type).toMatchObject({
+      type: "string",
+      enum: fieldTypes.split(", "),
+    });
+  });
+
   it("does not advertise required keys of items or required lists", () => {
     const advertised = z
       .object({

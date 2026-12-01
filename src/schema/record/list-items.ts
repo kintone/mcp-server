@@ -118,18 +118,6 @@ const typeSchema = (types: readonly string[]) =>
     })
     .describe("Field type as returned by kintone-get-form-fields");
 
-// update takes type as a string and checks it in the refinement.
-const stringTypeSchema = requiredString(
-  'Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
-).describe(
-  "Field type as returned by kintone-get-form-fields (e.g. SINGLE_LINE_TEXT, NUMBER, CHECK_BOX, USER_SELECT)",
-);
-
-const typeIssues = (type: string, types: readonly string[]): ItemIssue[] =>
-  types.includes(type)
-    ? []
-    : [{ path: ["type"], message: `type must be one of ${types.join(", ")}` }];
-
 const rowIdIssues = (row: string): ItemIssue[] =>
   isRowId(row)
     ? []
@@ -145,13 +133,12 @@ const fieldItemSchema = (tool: RecordTool) =>
     z.object({
       record: recordKeySchemaOf[tool],
       fieldCode: fieldCodeSchema,
-      type: tool === "add" ? typeSchema(fieldTypesOf.add) : stringTypeSchema,
+      type: typeSchema(fieldTypesOf[tool]),
       value: valueSchema,
     }),
   ).superRefine((item, ctx) => {
     report(ctx, [
       ...requireText(item, ["record", "fieldCode"]),
-      ...(tool === "update" ? typeIssues(item.type, fieldTypesOf.update) : []),
       ...valueIssues(item.type, item.value),
     ]);
   });
@@ -203,7 +190,7 @@ const cellItemSchema = (tool: RecordTool) =>
       table: tableSchema,
       row: cellRowSchemaOf[tool],
       fieldCode: fieldCodeSchema,
-      type: tool === "add" ? typeSchema(cellTypes) : stringTypeSchema,
+      type: typeSchema(cellTypes),
       value: valueSchema,
     }),
   ).superRefine((item, ctx) => {
@@ -211,7 +198,6 @@ const cellItemSchema = (tool: RecordTool) =>
       ...requireText(item, ["record", "table", "row", "fieldCode"]),
       // In an update, a number points at an existing row.
       ...(tool === "add" ? rowNameIssues(item.row) : []),
-      ...(tool === "update" ? typeIssues(item.type, cellTypes) : []),
       ...valueIssues(item.type, item.value),
     ]);
   });
