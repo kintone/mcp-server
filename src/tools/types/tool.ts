@@ -33,6 +33,8 @@ export type ToolConfig<
   inputSchema: InputArgs;
   outputSchema: OutputArgs;
   annotations: ToolAnnotationHints;
+  /** Rejects keys that inputSchema does not have, instead of dropping them. */
+  rejectUnknownKeys?: boolean;
 };
 
 export type Tool<
