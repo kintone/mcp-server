@@ -225,6 +225,31 @@ describe("record lists schema", () => {
     ]);
   });
 
+  // A key the item does not have is rejected, not dropped, so a value given in
+  // another shape does not leave the field empty without a word.
+  it.each([
+    {
+      list: "fields",
+      item: { ...field("title", "SINGLE_LINE_TEXT", "x"), values: ["x"] },
+      message:
+        'Unknown key "values". An item of fields takes only record, fieldCode, type, and value',
+    },
+    {
+      list: "rows",
+      item: { ...row("items", "n1"), cells: [] },
+      message:
+        'Unknown key "cells". An item of rows takes only record, table, and row',
+    },
+    {
+      list: "tableCells",
+      item: { ...cell("items", "n1", "qty", "NUMBER", "1"), rowId: "1", x: 1 },
+      message:
+        'Unknown keys "rowId" and "x". An item of tableCells takes only record, table, row, fieldCode, type, and value',
+    },
+  ])("rejects an item of $list with an unknown key", ({ list, item, message }) => {
+    expect(issuesOf({ [list]: [item] })).toEqual([{ path: [list, 0], message }]);
+  });
+
   it("accepts the same field for different records and rows", () => {
     expect(
       issuesOf({

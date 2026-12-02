@@ -108,6 +108,34 @@ const rowNameSchema = requiredString(
   'Pass a name for the row, such as "n1", the same in rows and tableCells',
 ).describe('A name for the row, such as "n1", as given in rows');
 
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
+
+/**
+ * An item of a list that rejects keys it does not have, so a misspelled key or
+ * a value in another shape is not dropped without a word.
+ *
+ * @param list - The name of the list, used in the message
+ * @param shape - The keys of the item
+ * @param hint - What to do instead, added to the message
+ */
+export const itemSchema = <Shape extends z.ZodRawShape>(
+  list: string,
+  shape: Shape,
+  hint?: string,
+) =>
+  withoutAdvertisedRequired(
+    z.strictObject(shape, {
+      error: (issue) =>
+        issue.code === "unrecognized_keys"
+          ? [
+              `Unknown key${issue.keys.length > 1 ? "s" : ""} ${listFormat.format(issue.keys.map((key) => `"${key}"`))}`,
+              `An item of ${list} takes only ${listFormat.format(Object.keys(shape))}`,
+              ...(hint === undefined ? [] : [hint]),
+            ].join(". ")
+          : undefined,
+    }),
+  );
+
 interface ItemIssue {
   readonly path: ReadonlyArray<string | number>;
   readonly message: string;
@@ -168,43 +196,37 @@ const typeSchema = (types: readonly string[]) =>
     })
     .describe("Field type as returned by kintone-get-form-fields");
 
-const fieldItemSchema = withoutAdvertisedRequired(
-  z.object({
+const fieldItemSchema = itemSchema("fields", {
     record: recordKeySchema,
     fieldCode: fieldCodeSchema,
     type: typeSchema([...Object.keys(fieldTypeRules), subtableType]),
     value: valueSchema,
-  }),
-).superRefine((item, ctx) => {
+}).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "fieldCode"]),
     ...valueIssues(item.type, item.value),
   ]);
 });
 
-const rowItemSchema = withoutAdvertisedRequired(
-  z.object({
+const rowItemSchema = itemSchema("rows", {
     record: recordKeySchema,
     table: tableSchema,
     row: rowNameSchema,
-  }),
-).superRefine((item, ctx) => {
+}).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table", "row"]),
     ...rowNameIssues(item.row),
   ]);
 });
 
-const cellItemSchema = withoutAdvertisedRequired(
-  z.object({
+const cellItemSchema = itemSchema("tableCells", {
     record: recordKeySchema,
     table: tableSchema,
     row: rowNameSchema,
     fieldCode: fieldCodeSchema,
     type: typeSchema(Object.keys(cellTypeRules)),
     value: valueSchema,
-  }),
-).superRefine((item, ctx) => {
+}).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table", "row", "fieldCode"]),
     ...rowNameIssues(item.row),
