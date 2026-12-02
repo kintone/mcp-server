@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { shouldEnableTool } from "./tool-filters.js";
 import { buildToolDefinition } from "./tool-definitions.js";
+import { inputSchemaOf } from "./input-schema.js";
 import { getKintoneClient } from "../client/index.js";
 import { createToolCallback, tools } from "../tools/index.js";
 import type { KintoneMcpServerOptions } from "./types/server.js";
@@ -22,7 +23,7 @@ export const createServer = (options: KintoneMcpServerOptions): McpServer => {
   enabledTools.forEach((tool) =>
     server.registerTool(
       tool.name,
-      tool.config,
+      { ...tool.config, inputSchema: inputSchemaOf(tool) },
       createToolCallback(tool.callback, { client, attachmentsDir }),
     ),
   );
