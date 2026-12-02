@@ -63,7 +63,35 @@ describe("inputSchemaOf", () => {
   });
 });
 
-describe("kintone-add-records", () => {
+describe.each([
+  {
+    name: "kintone-add-records",
+    args: {
+      app: "1",
+      records: [{ record: "1" }],
+      fieldValues: [
+        {
+          record: "1",
+          fieldCode: "title",
+          type: "SINGLE_LINE_TEXT",
+          value: "x",
+        },
+      ],
+    },
+    message:
+      'Unknown key "fieldValues". The tool takes only app, records, fields, rows, and tableCells',
+  },
+  {
+    name: "kintone-update-records",
+    args: {
+      app: "1",
+      records: [{ record: "1", revision: "-1" }],
+      deletedRows: [{ record: "1", table: "items", row: "101" }],
+    },
+    message:
+      'Unknown key "deletedRows". The tool takes only app, records, fields, rows, tableCells, and deleteRows',
+  },
+])("$name", ({ name, args, message }) => {
   it("rejects a misspelled list instead of dropping it", async () => {
     const server = createServer({
       name: "test-server",
@@ -83,31 +111,10 @@ describe("kintone-add-records", () => {
     ]);
 
     try {
-      const result = await client.callTool({
-        name: "kintone-add-records",
-        arguments: {
-          app: "1",
-          records: [{ record: "1" }],
-          fieldValues: [
-            {
-              record: "1",
-              fieldCode: "title",
-              type: "SINGLE_LINE_TEXT",
-              value: "x",
-            },
-          ],
-        },
-      });
+      const result = await client.callTool({ name, arguments: args });
       expect(result).toMatchObject({
         isError: true,
-        content: [
-          {
-            type: "text",
-            text: expect.stringContaining(
-              'Unknown key "fieldValues". The tool takes only app, records, fields, rows, and tableCells',
-            ),
-          },
-        ],
+        content: [{ type: "text", text: expect.stringContaining(message) }],
       });
       expect(mockAddRecords).not.toHaveBeenCalled();
     } finally {

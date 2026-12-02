@@ -96,6 +96,7 @@ const toolConfig = {
     "Update multiple records in a kintone app. List the records with their revisions in records, and give the values to change as items of fields (outside SUBTABLEs), and rows, tableCells, and deleteRows (SUBTABLE rows and cells) that point at the record ID. Every item is an object of strings with one value. Leave out fields you do not change. SUBTABLE rows you do not delete in deleteRows are kept. Use kintone-get-form-fields tool first to discover available field codes and their types, and kintone-get-records for the row IDs. Note: Some fields cannot be updated (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, FILE, auto-calculated fields).",
   inputSchema,
   outputSchema,
+  rejectUnknownKeys: true,
 };
 
 const readRowsSchema = z.object({
