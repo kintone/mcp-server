@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -6,6 +6,13 @@ import { createServer } from "../index.js";
 import { inputSchemaOf } from "../input-schema.js";
 import { createTool } from "../../tools/factory.js";
 import { mockKintoneConfig } from "../../__tests__/utils.js";
+
+const mockAddRecords = vi.fn();
+vi.mock("@kintone/rest-api-client", () => ({
+  KintoneRestAPIClient: class {
+    record = { addRecords: mockAddRecords };
+  },
+}));
 
 const toolWith = (rejectUnknownKeys?: boolean) =>
   createTool(
@@ -102,6 +109,7 @@ describe("kintone-add-records", () => {
           },
         ],
       });
+      expect(mockAddRecords).not.toHaveBeenCalled();
     } finally {
       await client.close();
       await server.close();
