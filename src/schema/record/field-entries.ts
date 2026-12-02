@@ -274,7 +274,11 @@ const valueGroupIssue = ([first, ...rest]: NonEmpty<ValueItem>):
   if (!hasManyValues(first.type)) {
     return `Field "${first.fieldCode}" takes one value but is given more than once`;
   }
-  return [first, ...rest].some(({ value }) => value === "")
+  const emptied = [first, ...rest].filter(({ value }) => value === "").length;
+  if (emptied === rest.length + 1) {
+    return `Field "${first.fieldCode}" is emptied more than once`;
+  }
+  return emptied > 0
     ? `Field "${first.fieldCode}" is both emptied and given a value`
     : undefined;
 };

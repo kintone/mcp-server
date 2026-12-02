@@ -158,6 +158,28 @@ describe("record lists schema", () => {
       message: 'Field "tags" is both emptied and given a value',
     },
     {
+      description: "a field emptied twice",
+      lists: {
+        fields: [
+          field("tags", "CHECK_BOX", ""),
+          field("tags", "CHECK_BOX", ""),
+        ],
+      },
+      path: ["fields", 0, "fieldCode"],
+      message: 'Field "tags" is emptied more than once',
+    },
+    {
+      description: "a cell emptied twice",
+      lists: {
+        tableCells: [
+          cell("items", "n1", "owner", "USER_SELECT", ""),
+          cell("items", "n1", "owner", "USER_SELECT", ""),
+        ],
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "owner" is emptied more than once',
+    },
+    {
       description: "a field with different types",
       lists: {
         fields: [
