@@ -84,8 +84,13 @@ export const groupBy = <T>(
   items.reduce((groups, item) => {
     const key = groupKey(item);
     const group = groups.get(key);
-    return groups.set(key, group === undefined ? [item] : [...group, item]);
-  }, new Map<string, NonEmpty<T>>());
+    if (group === undefined) {
+      groups.set(key, [item]);
+    } else {
+      group.push(item);
+    }
+    return groups;
+  }, new Map<string, [T, ...T[]]>());
 
 export const hasManyValues = (type: string) =>
   isFieldType(type) && fieldTypeRules[type].values === "many";

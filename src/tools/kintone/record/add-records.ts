@@ -2,13 +2,14 @@ import { z } from "zod";
 import { createTool } from "../../factory.js";
 import {
   addRecordListsShape,
+  itemSchema,
   toAddRecords,
 } from "../../../schema/record/index.js";
-import { withoutAdvertisedRequired } from "../../../schema/without-advertised-required.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
-const addRecordSchema = withoutAdvertisedRequired(
-  z.object({
+const addRecordSchema = itemSchema(
+  "records",
+  {
     record: z
       .string({
         error: (issue) =>
@@ -19,7 +20,8 @@ const addRecordSchema = withoutAdvertisedRequired(
       .describe(
         'A name for the record, such as "1". The other lists point at the record by this name',
       ),
-  }),
+  },
+  "Give the values in fields, rows, and tableCells",
 ).superRefine(({ record }, ctx) => {
   if (record === "") {
     ctx.addIssue({

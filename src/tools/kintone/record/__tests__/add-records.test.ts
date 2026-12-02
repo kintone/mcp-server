@@ -159,6 +159,25 @@ describe("add-records tool", () => {
       });
     });
 
+    // An item in the shape before 2.0.0 would otherwise lose its values and
+    // add a record with the default values.
+    it("rejects a record item with field values in it", () => {
+      expect(
+        inputSchema
+          .safeParse({
+            app: "1",
+            records: [{ record: "1", title: { value: "x" } }],
+          })
+          .error?.issues.map(({ path, message }) => ({ path, message })),
+      ).toEqual([
+        {
+          path: ["records", 0],
+          message:
+            'Unknown key "title". An item of records takes only record. Give the values in fields, rows, and tableCells',
+        },
+      ]);
+    });
+
     describe("advertised input schema", () => {
       // tools/list renders the input side of the schema.
       const advertised = z

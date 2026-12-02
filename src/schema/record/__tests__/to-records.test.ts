@@ -194,6 +194,43 @@ describe("toAddRecords", () => {
     ]);
   });
 
+  it("converts SUBTABLEs in the order of their first rows", () => {
+    expect(
+      toAddRecords({
+        records: [{ record: "1" }, { record: "2" }],
+        rows: [
+          row("lines", "n1", "2"),
+          row("items", "n1"),
+          row("lines", "n1"),
+          row("items", "n2"),
+          row("items", "n1", "2"),
+        ],
+        tableCells: [
+          cell("items", "n2", "qty", "NUMBER", "2"),
+          cell("lines", "n1", "qty", "NUMBER", "3", "2"),
+          cell("items", "n1", "qty", "NUMBER", "1"),
+        ],
+      }).map((record) => Object.entries(record)),
+    ).toEqual([
+      [
+        [
+          "items",
+          {
+            value: [
+              { value: { qty: { value: "1" } } },
+              { value: { qty: { value: "2" } } },
+            ],
+          },
+        ],
+        ["lines", { value: [{ value: {} }] }],
+      ],
+      [
+        ["lines", { value: [{ value: { qty: { value: "3" } } }] }],
+        ["items", { value: [{ value: {} }] }],
+      ],
+    ]);
+  });
+
   it("lists every item that points at something not listed", () => {
     expect(() =>
       toAddRecords({

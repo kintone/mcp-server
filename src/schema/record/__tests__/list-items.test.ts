@@ -134,6 +134,28 @@ describe("record lists schema", () => {
       message: 'Field "tags" is both emptied and given a value',
     },
     {
+      description: "a field emptied twice",
+      lists: {
+        fields: [
+          field("tags", "CHECK_BOX", ""),
+          field("tags", "CHECK_BOX", ""),
+        ],
+      },
+      path: ["fields", 0, "fieldCode"],
+      message: 'Field "tags" is emptied more than once',
+    },
+    {
+      description: "a cell emptied twice",
+      lists: {
+        tableCells: [
+          cell("items", "n1", "owner", "USER_SELECT", ""),
+          cell("items", "n1", "owner", "USER_SELECT", ""),
+        ],
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "owner" is emptied more than once',
+    },
+    {
       description: "a field with different types",
       lists: {
         fields: [
@@ -165,6 +187,49 @@ describe("record lists schema", () => {
     expect(issuesOf(lists)).toEqual([{ path, message }]);
   });
 
+  it("reports each field and row in the order of its first item", () => {
+    expect(
+      issuesOf({
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", "a"),
+          field("tags", "CHECK_BOX", "a"),
+          field("title", "SINGLE_LINE_TEXT", "b"),
+          field("note", "SINGLE_LINE_TEXT", "x"),
+          field("tags", "CHECK_BOX", ""),
+          field("title", "SINGLE_LINE_TEXT", "c"),
+        ],
+        rows: [
+          row("items", "n1"),
+          row("items", "n2"),
+          row("items", "n1"),
+          row("items", "n2"),
+          row("items", "n1"),
+        ],
+      }),
+    ).toEqual([
+      {
+        path: ["fields", 0, "fieldCode"],
+        message: 'Field "title" takes one value but is given more than once',
+      },
+      {
+        path: ["fields", 1, "fieldCode"],
+        message: 'Field "tags" is both emptied and given a value',
+      },
+      {
+        path: ["rows", 2, "row"],
+        message: 'Row "n1" of "items" is given more than once',
+      },
+      {
+        path: ["rows", 3, "row"],
+        message: 'Row "n2" of "items" is given more than once',
+      },
+      {
+        path: ["rows", 4, "row"],
+        message: 'Row "n1" of "items" is given more than once',
+      },
+    ]);
+  });
+
   // The advertised schema leaves the keys optional, so the back half of
   // withoutAdvertisedRequired is what rejects a missing key.
   it.each([
@@ -189,6 +254,36 @@ describe("record lists schema", () => {
       { path: [list, 0, key], message: missingKeyMessages[key] },
     ]);
   });
+
+  // A key the item does not have is rejected, not dropped, so a value given in
+  // another shape does not leave the field empty without a word.
+  it.each([
+    {
+      list: "fields",
+      item: { ...field("title", "SINGLE_LINE_TEXT", "x"), values: ["x"] },
+      message:
+        'Unknown key "values". An item of fields takes only record, fieldCode, type, and value',
+    },
+    {
+      list: "rows",
+      item: { ...row("items", "n1"), cells: [] },
+      message:
+        'Unknown key "cells". An item of rows takes only record, table, and row',
+    },
+    {
+      list: "tableCells",
+      item: { ...cell("items", "n1", "qty", "NUMBER", "1"), rowId: "1", x: 1 },
+      message:
+        'Unknown keys "rowId" and "x". An item of tableCells takes only record, table, row, fieldCode, type, and value',
+    },
+  ])(
+    "rejects an item of $list with an unknown key",
+    ({ list, item, message }) => {
+      expect(issuesOf({ [list]: [item] })).toEqual([
+        { path: [list, 0], message },
+      ]);
+    },
+  );
 
   it("accepts the same field for different records and rows", () => {
     expect(

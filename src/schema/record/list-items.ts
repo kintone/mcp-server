@@ -8,7 +8,7 @@ import {
   isFieldType,
   subtableType,
 } from "./field-values.js";
-import type { FieldValue, NonEmpty } from "./field-values.js";
+import type { NonEmpty } from "./field-values.js";
 
 /** The record tool that receives the lists. */
 export type RecordTool = "add" | "update";
@@ -58,6 +58,34 @@ const tableSchema = requiredString(
 const rowNameSchema = requiredString(
   'Pass a name for the row, such as "n1", the same in rows and tableCells',
 ).describe('A name for the row, such as "n1", as given in rows');
+
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
+
+/**
+ * An item of a list that rejects keys it does not have, so a misspelled key or
+ * a value in another shape is not dropped without a word.
+ *
+ * @param list - The name of the list, used in the message
+ * @param shape - The keys of the item
+ * @param hint - What to do instead, added to the message
+ */
+export const itemSchema = <Shape extends z.ZodRawShape>(
+  list: string,
+  shape: Shape,
+  hint?: string,
+) =>
+  withoutAdvertisedRequired(
+    z.strictObject(shape, {
+      error: (issue) =>
+        issue.code === "unrecognized_keys"
+          ? [
+              `Unknown key${issue.keys.length > 1 ? "s" : ""} ${listFormat.format(issue.keys.map((key) => `"${key}"`))}`,
+              `An item of ${list} takes only ${listFormat.format(Object.keys(shape))}`,
+              ...(hint === undefined ? [] : [hint]),
+            ].join(". ")
+          : undefined,
+    }),
+  );
 
 interface ItemIssue {
   readonly path: ReadonlyArray<string | number>;
@@ -129,14 +157,12 @@ const rowIdIssues = (row: string): ItemIssue[] =>
       ];
 
 const fieldItemSchema = (tool: RecordTool) =>
-  withoutAdvertisedRequired(
-    z.object({
-      record: recordKeySchemaOf[tool],
-      fieldCode: fieldCodeSchema,
-      type: typeSchema(fieldTypesOf[tool]),
-      value: valueSchema,
-    }),
-  ).superRefine((item, ctx) => {
+  itemSchema("fields", {
+    record: recordKeySchemaOf[tool],
+    fieldCode: fieldCodeSchema,
+    type: typeSchema(fieldTypesOf[tool]),
+    value: valueSchema,
+  }).superRefine((item, ctx) => {
     report(ctx, [
       ...requireText(item, ["record", "fieldCode"]),
       ...valueIssues(item.type, item.value),
@@ -144,13 +170,11 @@ const fieldItemSchema = (tool: RecordTool) =>
   });
 
 const rowItemSchema = (tool: RecordTool) =>
-  withoutAdvertisedRequired(
-    z.object({
-      record: recordKeySchemaOf[tool],
-      table: tableSchema,
-      row: rowNameSchema,
-    }),
-  ).superRefine((item, ctx) => {
+  itemSchema("rows", {
+    record: recordKeySchemaOf[tool],
+    table: tableSchema,
+    row: rowNameSchema,
+  }).superRefine((item, ctx) => {
     report(ctx, [
       ...requireText(item, ["record", "table", "row"]),
       ...rowNameIssues(item.row),
@@ -184,16 +208,14 @@ const cellRowSchemaOf = {
 } as const satisfies Record<RecordTool, z.ZodString>;
 
 const cellItemSchema = (tool: RecordTool) =>
-  withoutAdvertisedRequired(
-    z.object({
-      record: recordKeySchemaOf[tool],
-      table: tableSchema,
-      row: cellRowSchemaOf[tool],
-      fieldCode: fieldCodeSchema,
-      type: typeSchema(cellTypes),
-      value: valueSchema,
-    }),
-  ).superRefine((item, ctx) => {
+  itemSchema("tableCells", {
+    record: recordKeySchemaOf[tool],
+    table: tableSchema,
+    row: cellRowSchemaOf[tool],
+    fieldCode: fieldCodeSchema,
+    type: typeSchema(cellTypes),
+    value: valueSchema,
+  }).superRefine((item, ctx) => {
     report(ctx, [
       ...requireText(item, ["record", "table", "row", "fieldCode"]),
       // In an update, a number points at an existing row.
@@ -202,17 +224,9 @@ const cellItemSchema = (tool: RecordTool) =>
     ]);
   });
 
-export interface ValueItem extends FieldValue {
-  readonly record: string;
-}
-
-export interface RowItem {
-  readonly record: string;
-  readonly table: string;
-  readonly row: string;
-}
-
-export type CellItem = ValueItem & RowItem;
+export type ValueItem = z.infer<ReturnType<typeof fieldItemSchema>>;
+export type RowItem = z.infer<ReturnType<typeof rowItemSchema>>;
+export type CellItem = z.infer<ReturnType<typeof cellItemSchema>>;
 
 export const keyOf = (...parts: readonly string[]) => JSON.stringify(parts);
 
@@ -230,7 +244,11 @@ const valueGroupIssue = ([first, ...rest]: NonEmpty<ValueItem>):
   if (!hasManyValues(first.type)) {
     return `Field "${first.fieldCode}" takes one value but is given more than once`;
   }
-  return [first, ...rest].some(({ value }) => value === "")
+  const emptied = [first, ...rest].filter(({ value }) => value === "").length;
+  if (emptied === rest.length + 1) {
+    return `Field "${first.fieldCode}" is emptied more than once`;
+  }
+  return emptied > 0
     ? `Field "${first.fieldCode}" is both emptied and given a value`
     : undefined;
 };
@@ -240,13 +258,19 @@ const reportValueGroups = <T extends ValueItem>(
   groupKey: (item: T) => string,
   ctx: z.RefinementCtx,
 ) => {
-  [...groupBy(items, groupKey).values()].forEach((group) => {
-    const message = valueGroupIssue(group);
+  groupBy(
+    items.map((item, index) => ({ item, index })),
+    ({ item }) => groupKey(item),
+  ).forEach(([first, ...rest]) => {
+    const message = valueGroupIssue([
+      first.item,
+      ...rest.map(({ item }) => item),
+    ]);
     if (message !== undefined) {
       ctx.addIssue({
         code: "custom",
         message,
-        path: [items.indexOf(group[0]), "fieldCode"],
+        path: [first.index, "fieldCode"],
       });
     }
   });
@@ -256,14 +280,12 @@ const reportRepeatedRows = (
   items: readonly RowItem[],
   ctx: z.RefinementCtx,
 ) => {
+  const seen = new Set<string>();
   items.forEach(({ record, table, row }, index) => {
-    const repeated = items
-      .slice(0, index)
-      .some(
-        (other) =>
-          other.record === record && other.table === table && other.row === row,
-      );
-    if (repeated) {
+    const key = keyOf(record, table, row);
+    if (!seen.has(key)) {
+      seen.add(key);
+    } else {
       ctx.addIssue({
         code: "custom",
         message: `Row "${row}" of "${table}" is given more than once`,

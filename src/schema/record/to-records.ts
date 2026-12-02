@@ -1,15 +1,18 @@
-import { toFieldValues } from "./field-values.js";
+import type { z } from "zod";
+import { groupBy, toFieldValues } from "./field-values.js";
 import type { RecordForParameter } from "./field-values.js";
 import { isRowId, keyOf } from "./list-items.js";
-import type { CellItem, RecordTool, RowItem, ValueItem } from "./list-items.js";
+import type {
+  addRecordListsShape,
+  CellItem,
+  RecordTool,
+  RowItem,
+} from "./list-items.js";
 
 interface RecordLists<
-  R extends { readonly record: string } = { readonly record: string },
-> {
+  R extends Pick<RowItem, "record"> = Pick<RowItem, "record">,
+> extends z.infer<z.ZodObject<typeof addRecordListsShape>> {
   readonly records: readonly R[];
-  readonly fields?: readonly ValueItem[] | undefined;
-  readonly rows?: readonly RowItem[] | undefined;
-  readonly tableCells?: readonly CellItem[] | undefined;
   readonly deleteRows?: readonly RowItem[] | undefined;
 }
 
@@ -102,30 +105,28 @@ const failOn = (issues: readonly string[]) => {
 export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
   failOn(listIssues("add", lists));
   const { records, fields = [], rows = [], tableCells = [] } = lists;
-  return records.map(({ record }) => {
-    const rowsOfRecord = rows.filter((item) => item.record === record);
-    const cells = tableCells.filter((cell) => cell.record === record);
-    const tables = [...new Set(rowsOfRecord.map(({ table }) => table))];
-    return {
-      ...toFieldValues(fields.filter((item) => item.record === record)),
-      ...Object.fromEntries(
-        tables.map((table) => [
+  const fieldsByRecord = groupBy(fields, ({ record }) => record);
+  const rowsByRecord = groupBy(rows, ({ record }) => record);
+  const cellsByRow = groupBy(tableCells, ({ record, table, row }) =>
+    keyOf(record, table, row),
+  );
+  return records.map(({ record }) => ({
+    ...toFieldValues(fieldsByRecord.get(record) ?? []),
+    ...Object.fromEntries(
+      [...groupBy(rowsByRecord.get(record) ?? [], ({ table }) => table)].map(
+        ([table, rowsOfTable]) => [
           table,
           {
-            value: rowsOfRecord
-              .filter((item) => item.table === table)
-              .map(({ row }) => ({
-                value: toFieldValues(
-                  cells.filter(
-                    (cell) => cell.table === table && cell.row === row,
-                  ),
-                ),
-              })),
+            value: rowsOfTable.map(({ row }) => ({
+              value: toFieldValues(
+                cellsByRow.get(keyOf(record, table, row)) ?? [],
+              ),
+            })),
           },
-        ]),
+        ],
       ),
-    };
-  });
+    ),
+  }));
 };
 
 const tablesOf = (record: string, items: readonly RowItem[]) => [
