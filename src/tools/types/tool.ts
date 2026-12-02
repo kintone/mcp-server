@@ -15,6 +15,8 @@ export type ToolConfig<
   description: string;
   inputSchema: InputArgs;
   outputSchema: OutputArgs;
+  /** Rejects keys that inputSchema does not have, instead of dropping them. */
+  rejectUnknownKeys?: boolean;
 };
 
 export type Tool<
