@@ -128,6 +128,25 @@ describe("update-records tool", () => {
       });
     });
 
+    // An item in the shape before 2.0.0 would otherwise lose its values and
+    // update nothing.
+    it("rejects a record item with field values in it", () => {
+      expect(
+        inputSchema
+          .safeParse({
+            app: "123",
+            records: [{ record: "1", revision: "-1", title: { value: "x" } }],
+          })
+          .error?.issues.map(({ path, message }) => ({ path, message })),
+      ).toEqual([
+        {
+          path: ["records", 0],
+          message:
+            'Unknown key "title". An item of records takes only record and revision. Give the values in fields, rows, tableCells, and deleteRows',
+        },
+      ]);
+    });
+
     describe("revision validation", () => {
       const parseRevision = (record: object) =>
         inputSchema.safeParse({

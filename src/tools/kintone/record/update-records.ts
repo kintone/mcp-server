@@ -2,12 +2,12 @@ import { z } from "zod";
 import { createTool } from "../../factory.js";
 import type { KintoneRestAPIClient } from "@kintone/rest-api-client";
 import {
+  itemSchema,
   tablesToRead,
   toUpdateRecords,
   updateRecordListsShape,
 } from "../../../schema/record/index.js";
 import type { CurrentRecord } from "../../../schema/record/index.js";
-import { withoutAdvertisedRequired } from "../../../schema/without-advertised-required.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
 const revisionSchema = z
@@ -26,8 +26,9 @@ const revisionSchema = z
     'Required. Expected revision number (numeric value as string). The update fails if the current revision doesn\'t match. Specify "-1" to skip revision validation.',
   );
 
-const updateRecordSchema = withoutAdvertisedRequired(
-  z.object({
+const updateRecordSchema = itemSchema(
+  "records",
+  {
     // updateKey指定は対象外
     record: z
       .string({
@@ -38,7 +39,8 @@ const updateRecordSchema = withoutAdvertisedRequired(
       })
       .describe("Record ID to update (numeric value as string)"),
     revision: revisionSchema,
-  }),
+  },
+  "Give the values in fields, rows, tableCells, and deleteRows",
 ).superRefine(({ record }, ctx) => {
   if (!/^\d+$/.test(record)) {
     ctx.addIssue({

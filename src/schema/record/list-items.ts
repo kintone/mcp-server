@@ -181,15 +181,13 @@ const rowItemSchema = (tool: RecordTool) =>
     ]);
   });
 
-const deletedRowItemSchema = withoutAdvertisedRequired(
-  z.object({
-    record: recordKeySchemaOf.update,
-    table: tableSchema,
-    row: requiredString("Pass the row ID from kintone-get-records").describe(
-      "The row ID (numeric value as string) from kintone-get-records",
-    ),
-  }),
-).superRefine((item, ctx) => {
+const deletedRowItemSchema = itemSchema("deleteRows", {
+  record: recordKeySchemaOf.update,
+  table: tableSchema,
+  row: requiredString("Pass the row ID from kintone-get-records").describe(
+    "The row ID (numeric value as string) from kintone-get-records",
+  ),
+}).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table"]),
     ...rowIdIssues(item.row),

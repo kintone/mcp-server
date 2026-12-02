@@ -415,6 +415,35 @@ describe("update lists schema", () => {
     expect(issuesOf(lists, updateLists)).toEqual([{ path, message }]);
   });
 
+  // The items of fields, rows, and tableCells are shared with add.
+  it.each([
+    {
+      list: "fields",
+      item: { ...field("title", "SINGLE_LINE_TEXT", "x"), revision: "3" },
+      message:
+        'Unknown key "revision". An item of fields takes only record, fieldCode, type, and value',
+    },
+    {
+      list: "tableCells",
+      item: { ...cell("items", "101", "qty", "NUMBER", "1"), id: "101" },
+      message:
+        'Unknown key "id". An item of tableCells takes only record, table, row, fieldCode, type, and value',
+    },
+    {
+      list: "deleteRows",
+      item: { ...row("items", "101"), rowId: "101" },
+      message:
+        'Unknown key "rowId". An item of deleteRows takes only record, table, and row',
+    },
+  ])(
+    "rejects an item of $list with an unknown key",
+    ({ list, item, message }) => {
+      expect(issuesOf({ [list]: [item] }, updateLists)).toEqual([
+        { path: [list, 0], message },
+      ]);
+    },
+  );
+
   // update points at a record by its ID, and at an existing row by its row
   // ID, so these keys have messages of their own. The other keys are shared
   // with add.
