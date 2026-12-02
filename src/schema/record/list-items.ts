@@ -68,6 +68,7 @@ const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
  * @param list - The name of the list, used in the message
  * @param shape - The keys of the item
  * @param hint - What to do instead, added to the message
+ * @returns A strict schema of the item that does not advertise its keys as required
  */
 export const itemSchema = <Shape extends z.ZodRawShape>(
   list: string,
