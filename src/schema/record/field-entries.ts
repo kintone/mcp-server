@@ -234,20 +234,9 @@ const cellItemSchema = itemSchema("tableCells", {
   ]);
 });
 
-interface ValueItem {
-  readonly record: string;
-  readonly fieldCode: string;
-  readonly type: string;
-  readonly value: string;
-}
-
-interface RowItem {
-  readonly record: string;
-  readonly table: string;
-  readonly row: string;
-}
-
-type CellItem = ValueItem & RowItem;
+type ValueItem = z.infer<typeof fieldItemSchema>;
+type RowItem = z.infer<typeof rowItemSchema>;
+type CellItem = z.infer<typeof cellItemSchema>;
 
 type NonEmpty<T> = readonly [T, ...T[]];
 
@@ -374,11 +363,8 @@ export const addRecordListsShape = {
     ),
 };
 
-interface RecordLists {
-  readonly records: ReadonlyArray<{ readonly record: string }>;
-  readonly fields?: readonly ValueItem[] | undefined;
-  readonly rows?: readonly RowItem[] | undefined;
-  readonly tableCells?: readonly CellItem[] | undefined;
+interface RecordLists extends z.infer<z.ZodObject<typeof addRecordListsShape>> {
+  readonly records: ReadonlyArray<Pick<RowItem, "record">>;
 }
 
 interface Located<T> {
