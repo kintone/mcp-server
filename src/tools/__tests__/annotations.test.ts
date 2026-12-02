@@ -26,6 +26,12 @@ const OVERWRITE: ToolAnnotationHints = {
   idempotentHint: false,
   openWorldHint: false,
 };
+const OVERWRITE_ONCE: ToolAnnotationHints = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 const DELETE: ToolAnnotationHints = {
   readOnlyHint: false,
   destructiveHint: true,
@@ -54,6 +60,7 @@ const expectedAnnotations: Record<string, ToolAnnotationHints> = {
   "kintone-add-space-from-template": ADD,
   "kintone-update-form-fields": OVERWRITE,
   "kintone-update-form-layout": OVERWRITE,
+  "kintone-patch-form-layout": OVERWRITE_ONCE,
   "kintone-update-general-settings": OVERWRITE,
   "kintone-update-records": OVERWRITE,
   "kintone-update-statuses": OVERWRITE,
