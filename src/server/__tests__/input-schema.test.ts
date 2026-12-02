@@ -8,9 +8,15 @@ import { createTool } from "../../tools/factory.js";
 import { mockKintoneConfig } from "../../__tests__/utils.js";
 
 const mockAddRecords = vi.fn();
+const mockGetRecords = vi.fn();
+const mockUpdateRecords = vi.fn();
 vi.mock("@kintone/rest-api-client", () => ({
   KintoneRestAPIClient: class {
-    record = { addRecords: mockAddRecords };
+    record = {
+      addRecords: mockAddRecords,
+      getRecords: mockGetRecords,
+      updateRecords: mockUpdateRecords,
+    };
   },
 }));
 
@@ -86,6 +92,14 @@ describe.each([
     args: {
       app: "1",
       records: [{ record: "1", revision: "-1" }],
+      fields: [
+        {
+          record: "1",
+          fieldCode: "title",
+          type: "SINGLE_LINE_TEXT",
+          value: "x",
+        },
+      ],
       deletedRows: [{ record: "1", table: "items", row: "101" }],
     },
     message:
@@ -117,6 +131,8 @@ describe.each([
         content: [{ type: "text", text: expect.stringContaining(message) }],
       });
       expect(mockAddRecords).not.toHaveBeenCalled();
+      expect(mockGetRecords).not.toHaveBeenCalled();
+      expect(mockUpdateRecords).not.toHaveBeenCalled();
     } finally {
       await client.close();
       await server.close();
