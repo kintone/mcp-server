@@ -7,13 +7,20 @@ import type {
   CellItem,
   RecordTool,
   RowItem,
+  updateRecordListsShape,
 } from "./list-items.js";
 
-interface RecordLists<
+// records stays written here, as its schema belongs to each tool.
+interface AddRecordLists extends z.infer<
+  z.ZodObject<typeof addRecordListsShape>
+> {
+  readonly records: ReadonlyArray<Pick<RowItem, "record">>;
+}
+
+interface UpdateRecordLists<
   R extends Pick<RowItem, "record"> = Pick<RowItem, "record">,
-> extends z.infer<z.ZodObject<typeof addRecordListsShape>> {
+> extends z.infer<z.ZodObject<typeof updateRecordListsShape>> {
   readonly records: readonly R[];
-  readonly deleteRows?: readonly RowItem[] | undefined;
 }
 
 interface Located<T> {
@@ -31,7 +38,14 @@ const tableListsOf = {
 
 const listIssues = (
   tool: RecordTool,
-  { records, fields = [], rows = [], tableCells, deleteRows }: RecordLists,
+  // add's lists are update's lists without deleteRows.
+  {
+    records,
+    fields = [],
+    rows = [],
+    tableCells,
+    deleteRows,
+  }: UpdateRecordLists,
 ): string[] => {
   const known = new Set(records.map(({ record }) => record));
   const listedRows = new Set(
@@ -102,7 +116,7 @@ const failOn = (issues: readonly string[]) => {
  * @throws Error listing every problem when an item points at a record or row
  *   that is not listed, or a SUBTABLE is given both in fields and in rows or tableCells
  */
-export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
+export const toAddRecords = (lists: AddRecordLists): RecordForParameter[] => {
   failOn(listIssues("add", lists));
   const { records, fields = [], rows = [], tableCells = [] } = lists;
   const fieldsByRecord = groupBy(fields, ({ record }) => record);
@@ -151,7 +165,7 @@ const toRow = (row: string, cells: readonly CellItem[]) => ({
  *   nothing to update
  */
 export const tablesToRead = (
-  lists: RecordLists,
+  lists: UpdateRecordLists,
 ): ReadonlyMap<string, readonly string[]> => {
   const {
     records,
@@ -204,7 +218,10 @@ export interface CurrentRecord {
  *   revision that does not match the record read
  */
 export const toUpdateRecords = (
-  lists: RecordLists<{ readonly record: string; readonly revision: string }>,
+  lists: UpdateRecordLists<{
+    readonly record: string;
+    readonly revision: string;
+  }>,
   current: ReadonlyMap<string, CurrentRecord>,
 ): Array<{ id: string; revision: string; record: RecordForParameter }> => {
   const {
