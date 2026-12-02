@@ -258,8 +258,13 @@ const groupBy = <T>(
   items.reduce((groups, item) => {
     const key = groupKey(item);
     const group = groups.get(key);
-    return groups.set(key, group === undefined ? [item] : [...group, item]);
-  }, new Map<string, NonEmpty<T>>());
+    if (group === undefined) {
+      groups.set(key, [item]);
+    } else {
+      group.push(item);
+    }
+    return groups;
+  }, new Map<string, [T, ...T[]]>());
 
 const keyOf = (...parts: readonly string[]) => JSON.stringify(parts);
 
@@ -290,13 +295,19 @@ const reportValueGroups = <T extends ValueItem>(
   groupKey: (item: T) => string,
   ctx: z.RefinementCtx,
 ) => {
-  [...groupBy(items, groupKey).values()].forEach((group) => {
-    const message = valueGroupIssue(group);
+  groupBy(
+    items.map((item, index) => ({ item, index })),
+    ({ item }) => groupKey(item),
+  ).forEach(([first, ...rest]) => {
+    const message = valueGroupIssue([
+      first.item,
+      ...rest.map(({ item }) => item),
+    ]);
     if (message !== undefined) {
       ctx.addIssue({
         code: "custom",
         message,
-        path: [items.indexOf(group[0]), "fieldCode"],
+        path: [first.index, "fieldCode"],
       });
     }
   });
@@ -306,14 +317,12 @@ const reportRepeatedRows = (
   items: readonly RowItem[],
   ctx: z.RefinementCtx,
 ) => {
+  const seen = new Set<string>();
   items.forEach(({ record, table, row }, index) => {
-    const repeated = items
-      .slice(0, index)
-      .some(
-        (other) =>
-          other.record === record && other.table === table && other.row === row,
-      );
-    if (repeated) {
+    const key = keyOf(record, table, row);
+    if (!seen.has(key)) {
+      seen.add(key);
+    } else {
       ctx.addIssue({
         code: "custom",
         message: `Row "${row}" of "${table}" is given more than once`,
@@ -465,28 +474,26 @@ export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
     throw new Error(issues.join("\n"));
   }
   const { records, fields = [], rows = [], tableCells = [] } = lists;
-  return records.map(({ record }) => {
-    const rowsOfRecord = rows.filter((item) => item.record === record);
-    const cells = tableCells.filter((cell) => cell.record === record);
-    const tables = [...new Set(rowsOfRecord.map(({ table }) => table))];
-    return {
-      ...toFieldValues(fields.filter((item) => item.record === record)),
-      ...Object.fromEntries(
-        tables.map((table) => [
+  const fieldsByRecord = groupBy(fields, ({ record }) => record);
+  const rowsByRecord = groupBy(rows, ({ record }) => record);
+  const cellsByRow = groupBy(tableCells, ({ record, table, row }) =>
+    keyOf(record, table, row),
+  );
+  return records.map(({ record }) => ({
+    ...toFieldValues(fieldsByRecord.get(record) ?? []),
+    ...Object.fromEntries(
+      [...groupBy(rowsByRecord.get(record) ?? [], ({ table }) => table)].map(
+        ([table, rowsOfTable]) => [
           table,
           {
-            value: rowsOfRecord
-              .filter((item) => item.table === table)
-              .map(({ row }) => ({
-                value: toFieldValues(
-                  cells.filter(
-                    (cell) => cell.table === table && cell.row === row,
-                  ),
-                ),
-              })),
+            value: rowsOfTable.map(({ row }) => ({
+              value: toFieldValues(
+                cellsByRow.get(keyOf(record, table, row)) ?? [],
+              ),
+            })),
           },
-        ]),
+        ],
       ),
-    };
-  });
+    ),
+  }));
 };

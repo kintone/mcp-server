@@ -189,6 +189,40 @@ describe("record lists schema", () => {
     expect(issuesOf(lists)).toEqual([{ path, message }]);
   });
 
+  it("reports each field and row in the order of its first item", () => {
+    expect(
+      issuesOf({
+        fields: [
+          field("title", "SINGLE_LINE_TEXT", "a"),
+          field("tags", "CHECK_BOX", "a"),
+          field("title", "SINGLE_LINE_TEXT", "b"),
+          field("note", "SINGLE_LINE_TEXT", "x"),
+          field("tags", "CHECK_BOX", ""),
+          field("title", "SINGLE_LINE_TEXT", "c"),
+        ],
+        rows: [
+          row("items", "n1"),
+          row("items", "n2"),
+          row("items", "n1"),
+          row("items", "n2"),
+          row("items", "n1"),
+        ],
+      }),
+    ).toEqual([
+      {
+        path: ["fields", 0, "fieldCode"],
+        message: 'Field "title" takes one value but is given more than once',
+      },
+      {
+        path: ["fields", 1, "fieldCode"],
+        message: 'Field "tags" is both emptied and given a value',
+      },
+      { path: ["rows", 2, "row"], message: 'Row "n1" of "items" is given more than once' },
+      { path: ["rows", 3, "row"], message: 'Row "n2" of "items" is given more than once' },
+      { path: ["rows", 4, "row"], message: 'Row "n1" of "items" is given more than once' },
+    ]);
+  });
+
   // A missing key gets a message that says what to send.
   const missingKeyMessages: Record<string, string> = {
     record:
@@ -495,6 +529,43 @@ describe("toAddRecords", () => {
         },
       },
       { items: { value: [{ value: { name: { value: "c" } } }] } },
+    ]);
+  });
+
+  it("converts SUBTABLEs in the order of their first rows", () => {
+    expect(
+      toAddRecords({
+        records: [{ record: "1" }, { record: "2" }],
+        rows: [
+          row("lines", "n1", "2"),
+          row("items", "n1"),
+          row("lines", "n1"),
+          row("items", "n2"),
+          row("items", "n1", "2"),
+        ],
+        tableCells: [
+          cell("items", "n2", "qty", "NUMBER", "2"),
+          cell("lines", "n1", "qty", "NUMBER", "3", "2"),
+          cell("items", "n1", "qty", "NUMBER", "1"),
+        ],
+      }).map((record) => Object.entries(record)),
+    ).toEqual([
+      [
+        [
+          "items",
+          {
+            value: [
+              { value: { qty: { value: "1" } } },
+              { value: { qty: { value: "2" } } },
+            ],
+          },
+        ],
+        ["lines", { value: [{ value: {} }] }],
+      ],
+      [
+        ["lines", { value: [{ value: { qty: { value: "3" } } }] }],
+        ["items", { value: [{ value: {} }] }],
+      ],
     ]);
   });
 
