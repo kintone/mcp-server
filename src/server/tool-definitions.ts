@@ -10,7 +10,8 @@ const JSON_SCHEMA_TARGET = "draft-2020-12";
 
 const toJsonSchema = (shape: ZodRawShape, io: "input" | "output") =>
   // Only advertises additionalProperties:false like draft-07 did; registerTool
-  // still strips unknown keys via its non-strict schema instead of rejecting.
+  // still strips unknown keys via its non-strict schema instead of rejecting,
+  // except for tools that set rejectUnknownKeys (see inputSchemaOf).
   z.toJSONSchema(io === "input" ? z.strictObject(shape) : z.object(shape), {
     target: JSON_SCHEMA_TARGET,
     io,
