@@ -319,6 +319,75 @@ describe("toUpdateRecords", () => {
     ],
   ]);
 
+  it("keeps the SUBTABLEs of each record apart, in the order of rows, tableCells, and deleteRows", () => {
+    expect(
+      toUpdateRecords(
+        {
+          records: [
+            { record: "1", revision: "-1" },
+            { record: "2", revision: "-1" },
+          ],
+          rows: [row("items", "n1", "2"), row("items", "n1")],
+          tableCells: [
+            cell("lines", "201", "qty", "NUMBER", "1"),
+            cell("items", "n1", "qty", "NUMBER", "2", "2"),
+            cell("items", "n1", "qty", "NUMBER", "3"),
+          ],
+          deleteRows: [row("items", "301", "2")],
+        },
+        new Map([
+          [
+            "1",
+            {
+              revision: "7",
+              rowIds: new Map([
+                ["items", ["101"]],
+                ["lines", ["201"]],
+              ]),
+            },
+          ],
+          [
+            "2",
+            {
+              revision: "8",
+              rowIds: new Map([["items", ["301", "302"]]]),
+            },
+          ],
+        ]),
+      ).map(({ id, record }) => [id, Object.entries(record)]),
+    ).toEqual([
+      [
+        "1",
+        [
+          [
+            "items",
+            {
+              value: [
+                { id: "101", value: {} },
+                { value: { qty: { value: "3" } } },
+              ],
+            },
+          ],
+          ["lines", { value: [{ id: "201", value: { qty: { value: "1" } } }] }],
+        ],
+      ],
+      [
+        "2",
+        [
+          [
+            "items",
+            {
+              value: [
+                { id: "302", value: {} },
+                { value: { qty: { value: "2" } } },
+              ],
+            },
+          ],
+        ],
+      ],
+    ]);
+  });
+
   it("keeps the current rows that are not deleted and adds new rows last", () => {
     expect(
       toUpdateRecords(

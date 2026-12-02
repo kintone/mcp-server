@@ -129,15 +129,13 @@ export const toAddRecords = (lists: RecordLists): RecordForParameter[] => {
   }));
 };
 
-const tablesOf = (record: string, items: readonly RowItem[]) => [
-  ...new Set(
-    items.filter((item) => item.record === record).map(({ table }) => table),
-  ),
+const tablesOf = (items: readonly RowItem[]) => [
+  ...new Set(items.map(({ table }) => table)),
 ];
 
 const toRow = (row: string, cells: readonly CellItem[]) => ({
   ...(isRowId(row) ? { id: row } : {}),
-  value: toFieldValues(cells.filter((cell) => cell.row === row)),
+  value: toFieldValues(cells),
 });
 
 /**
@@ -164,6 +162,7 @@ export const tablesToRead = (
   } = lists;
   const tableItems = [...rows, ...tableCells, ...deleteRows];
   const used = new Set([...fields, ...tableItems].map(({ record }) => record));
+  const tableItemsByRecord = groupBy(tableItems, ({ record }) => record);
   failOn([
     ...listIssues("update", lists),
     ...records
@@ -177,7 +176,7 @@ export const tablesToRead = (
     records
       .map(({ record }): [string, string[]] => [
         record,
-        tablesOf(record, tableItems),
+        tablesOf(tableItemsByRecord.get(record) ?? []),
       ])
       .filter(([, tables]) => tables.length > 0),
   );
@@ -217,6 +216,11 @@ export const toUpdateRecords = (
   } = lists;
   const rowIdsOf = (record: string, table: string) =>
     current.get(record)?.rowIds.get(table) ?? [];
+  const rowIdSets = new Map(
+    [...current].flatMap(([record, { rowIds }]) =>
+      [...rowIds].map(([table, ids]) => [keyOf(record, table), new Set(ids)]),
+    ),
+  );
   failOn([
     ...locate("records", records)
       .filter(({ item: { record, revision } }) => {
@@ -238,47 +242,49 @@ export const toUpdateRecords = (
     ]
       .filter(
         ({ item: { record, table, row } }) =>
-          isRowId(row) && !rowIdsOf(record, table).includes(row),
+          isRowId(row) && !rowIdSets.get(keyOf(record, table))?.has(row),
       )
       .map(
         ({ item: { record, table, row }, at }) =>
           `${at}.row "${row}" is not a row of "${table}" in record "${record}". Read the record again with kintone-get-records`,
       ),
   ]);
-  return records.map(({ record, revision }) => {
-    const cells = tableCells.filter((cell) => cell.record === record);
-    const deleted = new Set(
-      deleteRows
-        .filter((item) => item.record === record)
-        .map(({ table, row }) => keyOf(table, row)),
-    );
-    const tables = tablesOf(record, [...rows, ...tableCells, ...deleteRows]);
-    return {
-      id: record,
-      revision: current.get(record)?.revision ?? revision,
-      record: {
-        ...toFieldValues(fields.filter((item) => item.record === record)),
-        ...Object.fromEntries(
-          tables.map((table) => {
-            const cellsOfTable = cells.filter((cell) => cell.table === table);
-            return [
-              table,
-              {
-                value: [
-                  ...rowIdsOf(record, table).filter(
-                    (row) => !deleted.has(keyOf(table, row)),
-                  ),
-                  ...rows
-                    .filter(
-                      (item) => item.record === record && item.table === table,
-                    )
-                    .map(({ row }) => row),
-                ].map((row) => toRow(row, cellsOfTable)),
-              },
-            ];
-          }),
-        ),
-      },
-    };
-  });
+  const fieldsByRecord = groupBy(fields, ({ record }) => record);
+  const tableItemsByRecord = groupBy(
+    [...rows, ...tableCells, ...deleteRows],
+    ({ record }) => record,
+  );
+  const newRowsByTable = groupBy(rows, ({ record, table }) =>
+    keyOf(record, table),
+  );
+  const cellsByRow = groupBy(tableCells, ({ record, table, row }) =>
+    keyOf(record, table, row),
+  );
+  const deleted = new Set(
+    deleteRows.map(({ record, table, row }) => keyOf(record, table, row)),
+  );
+  return records.map(({ record, revision }) => ({
+    id: record,
+    revision: current.get(record)?.revision ?? revision,
+    record: {
+      ...toFieldValues(fieldsByRecord.get(record) ?? []),
+      ...Object.fromEntries(
+        tablesOf(tableItemsByRecord.get(record) ?? []).map((table) => [
+          table,
+          {
+            value: [
+              ...rowIdsOf(record, table).filter(
+                (row) => !deleted.has(keyOf(record, table, row)),
+              ),
+              ...(newRowsByTable.get(keyOf(record, table)) ?? []).map(
+                ({ row }) => row,
+              ),
+            ].map((row) =>
+              toRow(row, cellsByRow.get(keyOf(record, table, row)) ?? []),
+            ),
+          },
+        ]),
+      ),
+    },
+  }));
 };
