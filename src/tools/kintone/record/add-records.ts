@@ -71,6 +71,12 @@ const toolConfig = {
     "Add multiple records to a kintone app. Name each record in records, and give its values as items of fields (outside SUBTABLEs), rows, and tableCells (SUBTABLE rows and cells) that point at the record by name. Every item is an object of strings with one value. Leave out fields you do not set. Use kintone-get-form-fields tool first to discover available field codes and their types. Note: Some fields cannot be registered (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, auto-calculated fields, FILE).",
   inputSchema,
   outputSchema,
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
   rejectUnknownKeys: true,
 };
 

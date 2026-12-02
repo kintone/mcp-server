@@ -28,6 +28,12 @@ const toolWith = (rejectUnknownKeys?: boolean) =>
       description: "Test",
       inputSchema: { app: z.string(), records: z.array(z.string()) },
       outputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       ...(rejectUnknownKeys === undefined ? {} : { rejectUnknownKeys }),
     },
     () => ({ content: [] }),
