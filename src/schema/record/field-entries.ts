@@ -197,10 +197,10 @@ const typeSchema = (types: readonly string[]) =>
     .describe("Field type as returned by kintone-get-form-fields");
 
 const fieldItemSchema = itemSchema("fields", {
-    record: recordKeySchema,
-    fieldCode: fieldCodeSchema,
-    type: typeSchema([...Object.keys(fieldTypeRules), subtableType]),
-    value: valueSchema,
+  record: recordKeySchema,
+  fieldCode: fieldCodeSchema,
+  type: typeSchema([...Object.keys(fieldTypeRules), subtableType]),
+  value: valueSchema,
 }).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "fieldCode"]),
@@ -209,9 +209,9 @@ const fieldItemSchema = itemSchema("fields", {
 });
 
 const rowItemSchema = itemSchema("rows", {
-    record: recordKeySchema,
-    table: tableSchema,
-    row: rowNameSchema,
+  record: recordKeySchema,
+  table: tableSchema,
+  row: rowNameSchema,
 }).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table", "row"]),
@@ -220,12 +220,12 @@ const rowItemSchema = itemSchema("rows", {
 });
 
 const cellItemSchema = itemSchema("tableCells", {
-    record: recordKeySchema,
-    table: tableSchema,
-    row: rowNameSchema,
-    fieldCode: fieldCodeSchema,
-    type: typeSchema(Object.keys(cellTypeRules)),
-    value: valueSchema,
+  record: recordKeySchema,
+  table: tableSchema,
+  row: rowNameSchema,
+  fieldCode: fieldCodeSchema,
+  type: typeSchema(Object.keys(cellTypeRules)),
+  value: valueSchema,
 }).superRefine((item, ctx) => {
   report(ctx, [
     ...requireText(item, ["record", "table", "row", "fieldCode"]),

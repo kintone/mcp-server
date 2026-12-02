@@ -217,9 +217,18 @@ describe("record lists schema", () => {
         path: ["fields", 1, "fieldCode"],
         message: 'Field "tags" is both emptied and given a value',
       },
-      { path: ["rows", 2, "row"], message: 'Row "n1" of "items" is given more than once' },
-      { path: ["rows", 3, "row"], message: 'Row "n2" of "items" is given more than once' },
-      { path: ["rows", 4, "row"], message: 'Row "n1" of "items" is given more than once' },
+      {
+        path: ["rows", 2, "row"],
+        message: 'Row "n1" of "items" is given more than once',
+      },
+      {
+        path: ["rows", 3, "row"],
+        message: 'Row "n2" of "items" is given more than once',
+      },
+      {
+        path: ["rows", 4, "row"],
+        message: 'Row "n1" of "items" is given more than once',
+      },
     ]);
   });
 
@@ -280,9 +289,14 @@ describe("record lists schema", () => {
       message:
         'Unknown keys "rowId" and "x". An item of tableCells takes only record, table, row, fieldCode, type, and value',
     },
-  ])("rejects an item of $list with an unknown key", ({ list, item, message }) => {
-    expect(issuesOf({ [list]: [item] })).toEqual([{ path: [list, 0], message }]);
-  });
+  ])(
+    "rejects an item of $list with an unknown key",
+    ({ list, item, message }) => {
+      expect(issuesOf({ [list]: [item] })).toEqual([
+        { path: [list, 0], message },
+      ]);
+    },
+  );
 
   it("accepts the same field for different records and rows", () => {
     expect(
