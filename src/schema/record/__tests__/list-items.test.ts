@@ -411,6 +411,28 @@ describe("update lists schema", () => {
       path: ["tableCells", 0, "fieldCode"],
       message: 'Field "qty" takes one value but is given more than once',
     },
+    {
+      description: "a field emptied twice",
+      lists: {
+        fields: [
+          field("tags", "CHECK_BOX", ""),
+          field("tags", "CHECK_BOX", ""),
+        ],
+      },
+      path: ["fields", 0, "fieldCode"],
+      message: 'Field "tags" is emptied more than once',
+    },
+    {
+      description: "a cell of an existing row emptied twice",
+      lists: {
+        tableCells: [
+          cell("items", "101", "owner", "USER_SELECT", ""),
+          cell("items", "101", "owner", "USER_SELECT", ""),
+        ],
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "owner" is emptied more than once',
+    },
   ])("rejects $description", ({ lists, path, message }) => {
     expect(issuesOf(lists, updateLists)).toEqual([{ path, message }]);
   });
