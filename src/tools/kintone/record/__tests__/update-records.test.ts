@@ -128,8 +128,8 @@ describe("update-records tool", () => {
       });
     });
 
-    // An item in the shape before 2.0.0 would otherwise lose its values and
-    // update nothing.
+    // An item in the shape before flat lists would otherwise lose its values
+    // and update nothing.
     it("rejects a record item with field values in it", () => {
       expect(
         inputSchema
