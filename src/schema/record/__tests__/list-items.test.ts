@@ -1,44 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { addRecordListsShape, toAddRecords } from "../field-entries.js";
-
-const addLists = z.object(addRecordListsShape);
-
-const field = (
-  fieldCode: string,
-  type: string,
-  value: string,
-  record = "1",
-) => ({
-  record,
-  fieldCode,
-  type,
-  value,
-});
-
-const row = (table: string, rowName: string, record = "1") => ({
-  record,
-  table,
-  row: rowName,
-});
-
-const cell = (
-  table: string,
-  rowName: string,
-  fieldCode: string,
-  type: string,
-  value: string,
-  record = "1",
-) => ({ record, table, row: rowName, fieldCode, type, value });
-
-const issuesOf = (lists: object) =>
-  addLists.safeParse(lists).error?.issues.map(({ path, message }) => ({
-    path,
-    message,
-  }));
+import { addLists, cell, field, issuesOf, row, updateLists } from "./utils.js";
 
 const fieldTypes =
   "SINGLE_LINE_TEXT, MULTI_LINE_TEXT, RICH_TEXT, LINK, NUMBER, DATE, TIME, DATETIME, DROP_DOWN, RADIO_BUTTON, CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, GROUP_SELECT";
+
+// A missing key gets a message that says what to send.
+const missingKeyMessages: Record<string, string> = {
+  record:
+    'Required. Pass the name of the record as given in records, such as "1"',
+  fieldCode: "Required. Pass the field code",
+  type: 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
+  value: 'Required. Pass one value, or "" to leave the field empty',
+  table: "Required. Pass the field code of the SUBTABLE",
+  row: 'Required. Pass a name for the row, such as "n1", the same in rows and tableCells',
+};
 
 describe("record lists schema", () => {
   it("accepts lists that are left out or empty", () => {
@@ -254,17 +230,6 @@ describe("record lists schema", () => {
     ]);
   });
 
-  // A missing key gets a message that says what to send.
-  const missingKeyMessages: Record<string, string> = {
-    record:
-      'Required. Pass the name of the record as given in records, such as "1"',
-    fieldCode: "Required. Pass the field code",
-    type: 'Required. Pass the field type as returned by kintone-get-form-fields, such as "SINGLE_LINE_TEXT"',
-    value: 'Required. Pass one value, or "" to leave the field empty',
-    table: "Required. Pass the field code of the SUBTABLE",
-    row: 'Required. Pass a name for the row, such as "n1", the same in rows and tableCells',
-  };
-
   // The advertised schema leaves the keys optional, so the back half of
   // withoutAdvertisedRequired is what rejects a missing key.
   it.each([
@@ -376,269 +341,211 @@ describe("record lists schema", () => {
   });
 });
 
-interface TypeCase {
-  readonly type: string;
-  // The value converted from "a", from "a" and "b", and from "". two is left
-  // out for a single-value type, and empty for a type that cannot be emptied.
-  readonly one: unknown;
-  readonly two?: unknown;
-  readonly empty?: unknown;
-}
-
-const text = (type: string): TypeCase => ({ type, one: "a", empty: null });
-const options = (type: string): TypeCase => ({
-  type,
-  one: ["a"],
-  two: ["a", "b"],
-  empty: [],
-});
-const entities = (type: string): TypeCase => ({
-  type,
-  one: [{ code: "a" }],
-  two: [{ code: "a" }, { code: "b" }],
-  empty: [],
-});
-
-const cellTypeCases: TypeCase[] = [
-  ...[
-    "SINGLE_LINE_TEXT",
-    "MULTI_LINE_TEXT",
-    "RICH_TEXT",
-    "LINK",
-    "NUMBER",
-    "DATE",
-    "TIME",
-    "DATETIME",
-    "DROP_DOWN",
-  ].map(text),
-  { type: "RADIO_BUTTON", one: "a" },
-  ...["CHECK_BOX", "MULTI_SELECT"].map(options),
-  ...["USER_SELECT", "ORGANIZATION_SELECT", "GROUP_SELECT"].map(entities),
-];
-
-const fieldTypeCases: TypeCase[] = [
-  ...cellTypeCases,
-  { type: "CREATED_TIME", one: "a" },
-  { type: "UPDATED_TIME", one: "a" },
-  { type: "CREATOR", one: { code: "a" } },
-  { type: "MODIFIER", one: { code: "a" } },
-];
-
-const fieldListsOf = (type: string, values: readonly string[]) => ({
-  fields: values.map((value) => field("f", type, value)),
-});
-
-const cellListsOf = (type: string, values: readonly string[]) => ({
-  rows: [row("t", "n1")],
-  tableCells: values.map((value) => cell("t", "n1", "f", type, value)),
-});
-
-// Each case goes through the schema and then toAddRecords, as a tool does.
-const places = [
-  {
-    list: "fields",
-    cases: fieldTypeCases,
-    listsOf: fieldListsOf,
-    recordOf: (value: unknown) => ({ f: { value } }),
-  },
-  {
-    list: "tableCells",
-    cases: cellTypeCases,
-    listsOf: cellListsOf,
-    recordOf: (value: unknown) => ({
-      t: { value: [{ value: { f: { value } } }] },
-    }),
-  },
-];
-
-describe("toAddRecords", () => {
-  it.each(
-    places.flatMap(({ list, cases, listsOf, recordOf }) =>
-      cases.flatMap(({ type, one, two, empty }) =>
-        [
-          { values: ["a"], value: one },
-          { values: ["a", "b"], value: two },
-          { values: [""], value: empty },
-        ]
-          .filter(({ value }) => value !== undefined)
-          .map(({ values, value }) => ({
-            list,
-            type,
-            values,
-            lists: listsOf(type, values),
-            expected: recordOf(value),
-          })),
+describe("update lists schema", () => {
+  it("accepts lists that are left out or empty", () => {
+    expect(issuesOf({}, updateLists)).toBeUndefined();
+    expect(
+      issuesOf(
+        { fields: [], rows: [], tableCells: [], deleteRows: [] },
+        updateLists,
       ),
-    ),
-  )("converts $type in $list from $values", ({ lists, expected }) => {
-    expect(
-      toAddRecords({ records: [{ record: "1" }], ...addLists.parse(lists) }),
-    ).toEqual([expected]);
+    ).toBeUndefined();
   });
 
-  it.each(
-    places.flatMap(({ list, cases, listsOf }) =>
-      cases
-        .filter(({ empty }) => empty === undefined)
-        .map(({ type }) => ({ list, type, lists: listsOf(type, [""]) })),
-    ),
-  )("rejects an emptied $type in $list", ({ list, type, lists }) => {
-    expect(issuesOf(lists)).toEqual([
-      { path: [list, 0, "value"], message: `${type} cannot be emptied` },
-    ]);
-    expect(() =>
-      toAddRecords({ records: [{ record: "1" }], ...lists }),
-    ).toThrow(`${type} cannot be emptied`);
-  });
-
-  it("converts values in the shape kintone takes", () => {
+  it("accepts row IDs in cells and deleted rows", () => {
     expect(
-      toAddRecords({
-        records: [{ record: "1" }, { record: "2" }, { record: "3" }],
-        fields: [
-          field("title", "SINGLE_LINE_TEXT", "x", "1"),
-          field("tags", "CHECK_BOX", "a", "2"),
-          field("owner", "USER_SELECT", "user1", "2"),
-          field("tags", "CHECK_BOX", "b", "2"),
-          field("owner", "USER_SELECT", "user2", "2"),
-          field("creator", "CREATOR", "user3", "1"),
-        ],
-      }),
-    ).toEqual([
-      { title: { value: "x" }, creator: { value: { code: "user3" } } },
-      {
-        tags: { value: ["a", "b"] },
-        owner: { value: [{ code: "user1" }, { code: "user2" }] },
-      },
-      {},
-    ]);
-  });
-
-  it("converts emptied fields to the empty value of each type", () => {
-    expect(
-      toAddRecords({
-        records: [{ record: "1" }],
-        fields: [
-          field("title", "SINGLE_LINE_TEXT", ""),
-          field("due", "DATE", ""),
-          field("tags", "CHECK_BOX", ""),
-          field("owner", "USER_SELECT", ""),
-          field("items", "SUBTABLE", ""),
-        ],
-      }),
-    ).toEqual([
-      {
-        title: { value: null },
-        due: { value: null },
-        tags: { value: [] },
-        owner: { value: [] },
-        items: { value: [] },
-      },
-    ]);
-  });
-
-  it("converts rows and cells in the order of rows", () => {
-    expect(
-      toAddRecords({
-        records: [{ record: "1" }, { record: "2" }],
-        rows: [
-          row("items", "n2"),
-          row("items", "n1"),
-          row("items", "n3"),
-          row("items", "n1", "2"),
-        ],
-        tableCells: [
-          cell("items", "n1", "name", "SINGLE_LINE_TEXT", "a"),
-          cell("items", "n2", "name", "SINGLE_LINE_TEXT", "b"),
-          cell("items", "n1", "qty", "NUMBER", "3"),
-          cell("items", "n1", "name", "SINGLE_LINE_TEXT", "c", "2"),
-        ],
-      }),
-    ).toEqual([
-      {
-        items: {
-          value: [
-            { value: { name: { value: "b" } } },
-            { value: { name: { value: "a" }, qty: { value: "3" } } },
-            { value: {} },
+      issuesOf(
+        {
+          fields: [field("items", "SUBTABLE", "")],
+          rows: [row("lines", "n1")],
+          tableCells: [
+            cell("lines", "101", "qty", "NUMBER", "3"),
+            cell("lines", "n1", "qty", "NUMBER", "4"),
           ],
+          deleteRows: [row("lines", "102")],
         },
-      },
-      { items: { value: [{ value: { name: { value: "c" } } }] } },
-    ]);
+        updateLists,
+      ),
+    ).toBeUndefined();
   });
 
-  it("converts SUBTABLEs in the order of their first rows", () => {
-    expect(
-      toAddRecords({
-        records: [{ record: "1" }, { record: "2" }],
-        rows: [
-          row("lines", "n1", "2"),
-          row("items", "n1"),
-          row("lines", "n1"),
-          row("items", "n2"),
-          row("items", "n1", "2"),
-        ],
+  it.each([
+    {
+      description: "a field that only add takes",
+      lists: { fields: [field("creator", "CREATOR", "user1")] },
+      path: ["fields", 0, "type"],
+      message: `type must be one of ${fieldTypes}, SUBTABLE`,
+    },
+    {
+      description: "a new row with a number",
+      lists: { rows: [row("items", "3")] },
+      path: ["rows", 0, "row"],
+      message: 'row must be a name for a new row such as "n1", not a number',
+    },
+    {
+      description: "a deleted row with a name",
+      lists: { deleteRows: [row("items", "n1")] },
+      path: ["deleteRows", 0, "row"],
+      message: "row must be a row ID (numeric value as string)",
+    },
+    {
+      description: "a deleted row without a table",
+      lists: { deleteRows: [row("", "5")] },
+      path: ["deleteRows", 0, "table"],
+      message: 'table must not be ""',
+    },
+    {
+      description: "a deleted row given twice",
+      lists: { deleteRows: [row("items", "5"), row("items", "5")] },
+      path: ["deleteRows", 1, "row"],
+      message: 'Row "5" of "items" is given more than once',
+    },
+    {
+      description: "a cell of an existing row given twice",
+      lists: {
         tableCells: [
-          cell("items", "n2", "qty", "NUMBER", "2"),
-          cell("lines", "n1", "qty", "NUMBER", "3", "2"),
-          cell("items", "n1", "qty", "NUMBER", "1"),
+          cell("items", "101", "qty", "NUMBER", "1"),
+          cell("items", "101", "qty", "NUMBER", "2"),
         ],
-      }).map((record) => Object.entries(record)),
-    ).toEqual([
-      [
-        [
-          "items",
-          {
-            value: [
-              { value: { qty: { value: "1" } } },
-              { value: { qty: { value: "2" } } },
-            ],
-          },
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "qty" takes one value but is given more than once',
+    },
+    {
+      description: "a field emptied twice",
+      lists: {
+        fields: [
+          field("tags", "CHECK_BOX", ""),
+          field("tags", "CHECK_BOX", ""),
         ],
-        ["lines", { value: [{ value: {} }] }],
-      ],
-      [
-        ["lines", { value: [{ value: { qty: { value: "3" } } }] }],
-        ["items", { value: [{ value: {} }] }],
-      ],
+      },
+      path: ["fields", 0, "fieldCode"],
+      message: 'Field "tags" is emptied more than once',
+    },
+    {
+      description: "a cell of an existing row emptied twice",
+      lists: {
+        tableCells: [
+          cell("items", "101", "owner", "USER_SELECT", ""),
+          cell("items", "101", "owner", "USER_SELECT", ""),
+        ],
+      },
+      path: ["tableCells", 0, "fieldCode"],
+      message: 'Field "owner" is emptied more than once',
+    },
+  ])("rejects $description", ({ lists, path, message }) => {
+    expect(issuesOf(lists, updateLists)).toEqual([{ path, message }]);
+  });
+
+  // The items of fields, rows, and tableCells are shared with add.
+  it.each([
+    {
+      list: "fields",
+      item: { ...field("title", "SINGLE_LINE_TEXT", "x"), revision: "3" },
+      message:
+        'Unknown key "revision". An item of fields takes only record, fieldCode, type, and value',
+    },
+    {
+      list: "tableCells",
+      item: { ...cell("items", "101", "qty", "NUMBER", "1"), id: "101" },
+      message:
+        'Unknown key "id". An item of tableCells takes only record, table, row, fieldCode, type, and value',
+    },
+    {
+      list: "deleteRows",
+      item: { ...row("items", "101"), rowId: "101" },
+      message:
+        'Unknown key "rowId". An item of deleteRows takes only record, table, and row',
+    },
+  ])(
+    "rejects an item of $list with an unknown key",
+    ({ list, item, message }) => {
+      expect(issuesOf({ [list]: [item] }, updateLists)).toEqual([
+        { path: [list, 0], message },
+      ]);
+    },
+  );
+
+  // update points at a record by its ID, and at an existing row by its row
+  // ID, so these keys have messages of their own. The other keys are shared
+  // with add.
+  const updateMissingKeyMessages: Record<string, string> = {
+    record: 'Required. Pass the record ID as given in records, such as "1"',
+    "tableCells.row":
+      "Required. Pass the row ID from kintone-get-records, or the name of a new row as given in rows",
+    "deleteRows.row": "Required. Pass the row ID from kintone-get-records",
+  };
+
+  // The advertised schema leaves the keys optional, so the back half of
+  // withoutAdvertisedRequired is what rejects a missing key.
+  it.each([
+    ...["record", "fieldCode", "type", "value"].map((key) => ({
+      list: "fields",
+      item: field("title", "SINGLE_LINE_TEXT", "x"),
+      key,
+    })),
+    ...["record", "table", "row"].map((key) => ({
+      list: "rows",
+      item: row("items", "n1"),
+      key,
+    })),
+    ...["record", "table", "row", "fieldCode", "type", "value"].map((key) => ({
+      list: "tableCells",
+      item: cell("items", "101", "qty", "NUMBER", "1"),
+      key,
+    })),
+    ...["record", "table", "row"].map((key) => ({
+      list: "deleteRows",
+      item: row("items", "101"),
+      key,
+    })),
+  ])("rejects an item of $list without $key", ({ list, item, key }) => {
+    const { [key]: _omitted, ...rest } = item as Record<string, string>;
+    expect(issuesOf({ [list]: [rest] }, updateLists)).toEqual([
+      {
+        path: [list, 0, key],
+        message:
+          updateMissingKeyMessages[`${list}.${key}`] ??
+          updateMissingKeyMessages[key] ??
+          missingKeyMessages[key],
+      },
     ]);
   });
 
-  it("lists every item that points at something not listed", () => {
-    expect(() =>
-      toAddRecords({
-        records: [{ record: "1" }],
-        fields: [
-          field("title", "SINGLE_LINE_TEXT", "x", "2"),
-          field("items", "SUBTABLE", ""),
-        ],
-        rows: [row("items", "n1")],
-        tableCells: [cell("lines", "n9", "qty", "NUMBER", "1")],
-      }),
-    ).toThrow(
-      [
-        'fields[0].record "2" is not in records',
-        'tableCells[0].row "n9" of "lines" is not in rows. List every new row in rows',
-        'rows[0].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells',
-      ].join("\n"),
-    );
+  it("shows the accepted types of fields and tableCells as an enum", () => {
+    const itemType = z.object({
+      items: z.object({ properties: z.object({ type: z.looseObject({}) }) }),
+    });
+    const { properties } = z
+      .object({
+        properties: z.object({ fields: itemType, tableCells: itemType }),
+      })
+      .parse(z.toJSONSchema(updateLists, { io: "input" }));
+
+    expect(properties.fields.items.properties.type).toMatchObject({
+      type: "string",
+      enum: `${fieldTypes}, SUBTABLE`.split(", "),
+    });
+    expect(properties.tableCells.items.properties.type).toMatchObject({
+      type: "string",
+      enum: fieldTypes.split(", "),
+    });
   });
 
-  it("rejects rows and cells of a record not listed, and a SUBTABLE given in fields with another type", () => {
-    expect(() =>
-      toAddRecords({
-        records: [{ record: "1" }],
-        fields: [field("items", "SINGLE_LINE_TEXT", "x")],
-        rows: [row("items", "n1"), row("lines", "n1", "2")],
-        tableCells: [cell("lines", "n1", "qty", "NUMBER", "1", "2")],
-      }),
-    ).toThrow(
-      [
-        'rows[1].record "2" is not in records',
-        'tableCells[0].record "2" is not in records',
-        'rows[0].table "items" is also given in fields. Give a SUBTABLE either in fields as { type: "SUBTABLE", value: "" }, which leaves it with no rows, or in rows and tableCells',
-      ].join("\n"),
-    );
+  it("does not advertise required keys of items or required lists", () => {
+    const advertised = z
+      .object({
+        required: z.array(z.string()).optional(),
+        properties: z.record(
+          z.string(),
+          z.object({ items: z.looseObject({}) }),
+        ),
+      })
+      .parse(z.toJSONSchema(updateLists, { io: "input" }));
+
+    expect(advertised.required).toBeUndefined();
+    expect(
+      Object.values(advertised.properties).map(({ items }) => items.required),
+    ).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
