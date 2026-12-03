@@ -159,8 +159,8 @@ describe("add-records tool", () => {
       });
     });
 
-    // An item in the shape before 2.0.0 would otherwise lose its values and
-    // add a record with the default values.
+    // An item in the shape before flat lists would otherwise lose its values
+    // and add a record with the default values.
     it("rejects a record item with field values in it", () => {
       expect(
         inputSchema
