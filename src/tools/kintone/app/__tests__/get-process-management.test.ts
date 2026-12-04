@@ -202,6 +202,26 @@ describe("get-process-management tool", () => {
           },
           description: "with field entity assignee",
         },
+        {
+          output: {
+            enable: true,
+            states: {
+              "Not started": {
+                name: "Not started",
+                index: "0",
+                instructions: "",
+              },
+              "In review": {
+                name: "In review",
+                index: "1",
+                instructions: "Check the amount before approving",
+              },
+            },
+            actions: [],
+            revision: "4",
+          },
+          description: "with instructions on the statuses",
+        },
       ])("accepts $description", ({ output }) => {
         expect(() => outputSchema.parse(output)).not.toThrow();
       });
@@ -243,6 +263,21 @@ describe("get-process-management tool", () => {
             revision: "1",
           },
           description: "state missing required name field",
+        },
+        {
+          output: {
+            enable: true,
+            states: {
+              "Not started": {
+                name: "Not started",
+                index: "0",
+                instructions: null,
+              },
+            },
+            actions: [],
+            revision: "1",
+          },
+          description: "instructions as null",
         },
         {
           output: {
@@ -366,6 +401,46 @@ describe("get-process-management tool", () => {
         lang: "ja",
         preview: true,
       });
+      expect(result.structuredContent).toEqual(mockData);
+    });
+
+    it("should return the instructions of each status", async () => {
+      const mockData = {
+        enable: true,
+        states: {
+          "Not started": {
+            name: "Not started",
+            index: "0",
+            instructions: "",
+          },
+          "In review": {
+            name: "In review",
+            index: "1",
+            instructions: "Check the amount before approving",
+          },
+        },
+        actions: [
+          {
+            name: "Submit",
+            from: "Not started",
+            to: "In review",
+            filterCond: "",
+            type: "PRIMARY",
+          },
+        ],
+        revision: "1",
+      };
+
+      mockGetProcessManagement.mockResolvedValueOnce(mockData);
+
+      const mockClient = createMockClient();
+      mockClient.app.getProcessManagement = mockGetProcessManagement;
+
+      const result = await getProcessManagement.callback(
+        { app: "123" },
+        { client: mockClient },
+      );
+
       expect(result.structuredContent).toEqual(mockData);
     });
   });
