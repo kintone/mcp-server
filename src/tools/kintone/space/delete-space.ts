@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
 const inputSchema = {
@@ -36,10 +36,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
 ) => {
   await client.space.deleteSpace({ id });
 
-  return {
-    structuredContent: {},
-    content: [],
-  };
+  return createToolResult();
 };
 
 export const deleteSpace = createTool(toolName, toolConfig, callback);
