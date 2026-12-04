@@ -30,12 +30,11 @@ export const createToolCallback = <InputArgs extends ZodRawShape>(
 };
 
 /**
- * Builds a tool result that returns `structuredContent` and the same value as
- * a text block, for clients that read only `content`.
+ * Builds a tool result that returns the value as `structuredContent` and as
+ * JSON text without indentation, for clients that read only `content`.
  *
- * The text is JSON without indentation. Indentation adds whitespace to every
- * response but no information for the model.
- *
+ * @param structuredContent - Value the tool returns
+ * @returns The tool result
  * @see https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content
  */
 export const createToolResult = (
