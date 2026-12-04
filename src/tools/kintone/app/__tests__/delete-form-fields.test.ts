@@ -39,7 +39,7 @@ describe("deleteFormFields", () => {
       expect(result.structuredContent).toEqual({
         revision: "5",
       });
-      expect(result.content[0].text).toContain('"revision": "5"');
+      expect(result.content[0].text).toContain('"revision":"5"');
     });
 
     it("should delete fields without specifying revision", async () => {
