@@ -213,6 +213,11 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     totalCount: true,
   });
 
+  // getRecords returns null only when totalCount is not requested.
+  if (response.totalCount === null) {
+    throw new Error("kintone did not return the total count of records");
+  }
+
   const result = {
     records: response.records,
     totalCount: response.totalCount,
