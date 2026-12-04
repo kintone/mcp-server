@@ -1,4 +1,4 @@
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import {
   searchInputSchema,
   searchOutputSchema,
@@ -22,10 +22,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof searchInputSchema> = async (
-  input,
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof searchInputSchema,
+  typeof searchOutputSchema
+> = async (input, { client }) => {
   const { query, ...rest } = input;
   const response = await client.search({
     ...rest,
@@ -37,7 +37,7 @@ const callback: KintoneToolCallback<typeof searchInputSchema> = async (
     nextPageToken: response.nextPageToken,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const search = createTool(toolName, toolConfig, callback);

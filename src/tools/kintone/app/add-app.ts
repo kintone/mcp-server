@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
 const inputSchema = {
@@ -33,10 +33,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { name, space },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ name, space }, { client }) => {
   const app = await client.app.addApp({ name, space });
 
   const result = {
@@ -44,7 +44,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: app.revision,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const addApp = createTool(toolName, toolConfig, callback);

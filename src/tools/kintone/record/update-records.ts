@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import type { KintoneRestAPIClient } from "@kintone/rest-api-client";
 import {
   itemSchema,
@@ -168,10 +168,10 @@ const readCurrentRecords = async (
   return current;
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, ...lists },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, ...lists }, { client }) => {
   const current = await readCurrentRecords(client, app, tablesToRead(lists));
   const response = await client.record.updateRecords({
     app,
@@ -183,7 +183,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     records: response.records,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const updateRecords = createTool(toolName, toolConfig, callback);

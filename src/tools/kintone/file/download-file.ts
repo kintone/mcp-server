@@ -7,7 +7,7 @@ import {
   writeFileSyncWithoutOverwrite,
 } from "../../../lib/filesystem.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 
 const inputSchema = {
   fileKey: z
@@ -43,10 +43,10 @@ const toolConfig = {
     openWorldHint: false,
   },
 };
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { fileKey, fileName },
-  { client, attachmentsDir },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ fileKey, fileName }, { client, attachmentsDir }) => {
   // Check if download directory is configured
   if (!attachmentsDir) {
     throw new Error(
@@ -72,7 +72,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     fileSize: buffer.byteLength,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const downloadFile = createTool(toolName, toolConfig, callback);

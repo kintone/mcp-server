@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
 const inputSchema = {
@@ -40,15 +40,15 @@ const toolConfig = {
     openWorldHint: false,
   },
 };
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { apps },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ apps }, { client }) => {
   const result = await client.app.getDeployStatus({
     apps,
   });
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const getAppDeployStatus = createTool(toolName, toolConfig, callback);

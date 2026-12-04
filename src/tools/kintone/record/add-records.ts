@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import {
   addRecordListsShape,
   itemSchema,
@@ -80,10 +80,10 @@ const toolConfig = {
   rejectUnknownKeys: true,
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, ...lists },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, ...lists }, { client }) => {
   const response = await client.record.addRecords({
     app,
     records: toAddRecords(lists),
@@ -94,7 +94,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revisions: response.revisions,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const addRecords = createTool(toolName, toolConfig, callback);
