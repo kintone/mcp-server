@@ -1,4 +1,4 @@
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 import {
   searchInputSchema,
   searchOutputSchema,
@@ -37,15 +37,7 @@ const callback: KintoneToolCallback<typeof searchInputSchema> = async (
     nextPageToken: response.nextPageToken,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text" as const,
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return createToolResult(result);
 };
 
 export const search = createTool(toolName, toolConfig, callback);

@@ -7,7 +7,7 @@ import {
   writeFileSyncWithoutOverwrite,
 } from "../../../lib/filesystem.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 
 const inputSchema = {
   fileKey: z
@@ -72,15 +72,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     fileSize: buffer.byteLength,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return createToolResult(result);
 };
 
 export const downloadFile = createTool(toolName, toolConfig, callback);

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 import type { KintoneRestAPIClient } from "@kintone/rest-api-client";
 import {
   itemSchema,
@@ -183,15 +183,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     records: response.records,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return createToolResult(result);
 };
 
 export const updateRecords = createTool(toolName, toolConfig, callback);
