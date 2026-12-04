@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 import { layoutForParameterSchema } from "../../../schema/app/index.js";
 
@@ -24,10 +24,10 @@ const outputSchema = {
   revision: z.string().describe("App configuration revision number"),
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, preview },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, preview }, { client }) => {
   const response = await client.app.getFormLayout({
     app,
     preview,
@@ -38,7 +38,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: response.revision,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const getFormLayout = createTool(

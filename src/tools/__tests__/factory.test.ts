@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  createTool,
-  createToolCallback,
-  createToolResult,
-} from "../factory.js";
+import { createTool, createToolCallback } from "../factory.js";
+import type { KintoneToolCallback } from "../types/tool.js";
 import { z } from "zod";
 import { mockToolCallbackOptions } from "../../__tests__/utils.js";
 
@@ -140,7 +137,7 @@ describe("createToolCallback", () => {
   });
 });
 
-describe("createToolResult", () => {
+describe("createTool result", () => {
   const value = {
     records: [
       {
@@ -158,25 +155,68 @@ describe("createToolResult", () => {
     empty: [],
   };
 
-  it("should return the value as structuredContent", () => {
-    const result = createToolResult(value);
-
-    expect(result.structuredContent).toBe(value);
-  });
-
-  it("should return the same value as JSON text without indentation", () => {
-    const result = createToolResult(value);
-
-    expect(result.content).toEqual([
+  const createTestTool = <OutputArgs extends z.ZodRawShape>(
+    outputSchema: OutputArgs,
+    callback: KintoneToolCallback<Record<string, never>, OutputArgs>,
+  ) =>
+    createTool(
+      "test_tool",
       {
-        type: "text",
-        text: '{"records":[{"$id":{"type":"__ID__","value":"1"},"タイトル":{"type":"SINGLE_LINE_TEXT","value":"日本語の値"},"テーブル":{"type":"SUBTABLE","value":[{"id":"10","value":{"数量":{"type":"NUMBER","value":"3"}}}]}}],"totalCount":"1","empty":[]}',
+        title: "Test Tool",
+        description: "Test tool",
+        inputSchema: {},
+        outputSchema,
+        annotations: testAnnotations,
       },
-    ]);
+      callback,
+    );
+
+  it("should return the value as structuredContent and as JSON text without indentation", async () => {
+    const tool = createTestTool(
+      {
+        records: z.array(z.record(z.string(), z.unknown())),
+        totalCount: z.string(),
+        empty: z.array(z.unknown()),
+      },
+      async () => ({ structuredContent: value }),
+    );
+
+    const result = await tool.callback({}, mockToolCallbackOptions());
+
+    expect(result).toEqual({
+      structuredContent: value,
+      content: [
+        {
+          type: "text",
+          text: '{"records":[{"$id":{"type":"__ID__","value":"1"},"タイトル":{"type":"SINGLE_LINE_TEXT","value":"日本語の値"},"テーブル":{"type":"SUBTABLE","value":[{"id":"10","value":{"数量":{"type":"NUMBER","value":"3"}}}]}}],"totalCount":"1","empty":[]}',
+        },
+      ],
+    });
   });
 
-  it("should return an empty result without a value", () => {
-    const result = createToolResult();
+  it("should return the content the callback returns", async () => {
+    const content = [
+      { type: "text" as const, text: "custom" },
+      {
+        type: "resource_link" as const,
+        uri: "file:///tmp/a.txt",
+        name: "a.txt",
+      },
+    ];
+    const tool = createTestTool({ id: z.string() }, async () => ({
+      structuredContent: { id: "1" },
+      content,
+    }));
+
+    const result = await tool.callback({}, mockToolCallbackOptions());
+
+    expect(result).toEqual({ structuredContent: { id: "1" }, content });
+  });
+
+  it("should return no text for a tool whose output schema has no fields", async () => {
+    const tool = createTestTool({}, async () => ({ structuredContent: {} }));
+
+    const result = await tool.callback({}, mockToolCallbackOptions());
 
     expect(result).toEqual({ structuredContent: {}, content: [] });
   });

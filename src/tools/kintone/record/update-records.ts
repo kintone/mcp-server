@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import { recordSchemaForParameter } from "../../../schema/record/index.js";
 import { withoutAdvertisedRequired } from "../../../schema/without-advertised-required.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
@@ -61,10 +61,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, records },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, records }, { client }) => {
   const response = await client.record.updateRecords({
     app,
     records,
@@ -75,7 +75,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     records: response.records,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const updateRecords = createTool(toolName, toolConfig, callback);

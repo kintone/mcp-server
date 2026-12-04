@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../factory.js";
+import { createTool } from "../../factory.js";
 import { recordSchema } from "../../../schema/record/index.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
@@ -183,10 +183,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, filters, fields, orderBy, limit, offset },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, filters, fields, orderBy, limit, offset }, { client }) => {
   let query = filters ? buildQueryFromFilters(filters) : undefined;
 
   if (orderBy && orderBy.length > 0) {
@@ -223,7 +223,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     totalCount: response.totalCount,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const getRecords = createTool(toolName, toolConfig, callback);

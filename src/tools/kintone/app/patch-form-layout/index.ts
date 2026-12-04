@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool, createToolResult } from "../../../factory.js";
+import { createTool } from "../../../factory.js";
 import {
   addSchema,
   moveSchema,
@@ -85,7 +85,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async (
   {
     app,
     revision,
@@ -159,7 +162,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: response.revision,
   };
 
-  return createToolResult(result);
+  return { structuredContent: result };
 };
 
 export const patchFormLayout = createTool(toolName, toolConfig, callback);
