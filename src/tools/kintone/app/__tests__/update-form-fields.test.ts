@@ -323,7 +323,7 @@ describe("update-form-fields tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockData, null, 2),
+        text: JSON.stringify(mockData),
       });
     });
 
@@ -531,7 +531,7 @@ describe("update-form-fields tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockData, null, 2),
+        text: JSON.stringify(mockData),
       });
     });
 

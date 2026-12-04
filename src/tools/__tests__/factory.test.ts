@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { createTool, createToolCallback } from "../factory.js";
+import {
+  createTool,
+  createToolCallback,
+  createToolResult,
+} from "../factory.js";
 import { z } from "zod";
 import { mockToolCallbackOptions } from "../../__tests__/utils.js";
 
@@ -132,6 +136,42 @@ describe("createToolCallback", () => {
 
     expect(result.content).toEqual([
       { type: "text", text: "Value: test, Version: 1.0.0" },
+    ]);
+  });
+});
+
+describe("createToolResult", () => {
+  const value = {
+    records: [
+      {
+        $id: { type: "__ID__", value: "1" },
+        タイトル: { type: "SINGLE_LINE_TEXT", value: "日本語の値" },
+        テーブル: {
+          type: "SUBTABLE",
+          value: [
+            { id: "10", value: { 数量: { type: "NUMBER", value: "3" } } },
+          ],
+        },
+      },
+    ],
+    totalCount: "1",
+    empty: [],
+  };
+
+  it("should return the value as structuredContent", () => {
+    const result = createToolResult(value);
+
+    expect(result.structuredContent).toBe(value);
+  });
+
+  it("should return the same value as JSON text without indentation", () => {
+    const result = createToolResult(value);
+
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: '{"records":[{"$id":{"type":"__ID__","value":"1"},"タイトル":{"type":"SINGLE_LINE_TEXT","value":"日本語の値"},"テーブル":{"type":"SUBTABLE","value":[{"id":"10","value":{"数量":{"type":"NUMBER","value":"3"}}}]}}],"totalCount":"1","empty":[]}',
+      },
     ]);
   });
 });
