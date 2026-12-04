@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
 const mentionSchema = z.object({
@@ -71,15 +71,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     id: response.id,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return createToolResult(result);
 };
 
 export const addRecordComment = createTool(toolName, toolConfig, callback);

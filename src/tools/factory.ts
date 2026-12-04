@@ -1,3 +1,4 @@
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { z, ZodObject, ZodRawShape } from "zod";
 import type {
   ToolConfig,
@@ -27,3 +28,16 @@ export const createToolCallback = <InputArgs extends ZodRawShape>(
 ) => {
   return (args: z.infer<ZodObject<InputArgs>>) => callback(args, options);
 };
+
+/**
+ * Builds a tool result that returns `structuredContent` and the same value as
+ * a text block, for clients that read only `content`.
+ *
+ * @see https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content
+ */
+export const createToolResult = (
+  structuredContent: NonNullable<CallToolResult["structuredContent"]>,
+): CallToolResult => ({
+  structuredContent,
+  content: [{ type: "text", text: JSON.stringify(structuredContent, null, 2) }],
+});
