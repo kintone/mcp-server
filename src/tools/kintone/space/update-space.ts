@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createTool } from "../../factory.js";
+import { createTool, createToolResult } from "../../factory.js";
 import { permissionsSchema } from "../../../schema/space/index.js";
 import type { KintoneToolCallback } from "../../types/tool.js";
 
@@ -121,10 +121,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     permissions,
   });
 
-  return {
-    structuredContent: {},
-    content: [],
-  };
+  return createToolResult();
 };
 
 export const updateSpace = createTool(toolName, toolConfig, callback);

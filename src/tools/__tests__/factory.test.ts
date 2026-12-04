@@ -174,4 +174,10 @@ describe("createToolResult", () => {
       },
     ]);
   });
+
+  it("should return an empty result without a value", () => {
+    const result = createToolResult();
+
+    expect(result).toEqual({ structuredContent: {}, content: [] });
+  });
 });
