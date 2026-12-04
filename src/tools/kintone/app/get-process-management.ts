@@ -45,6 +45,10 @@ const stateAssigneeSchema = z.object({
 const stateSchema = z.object({
   name: z.string().describe("Status name"),
   index: z.string().describe("Display order"),
+  instructions: z
+    .string()
+    .optional()
+    .describe("Instructions shown to the assignees of the status"),
   assignee: stateAssigneeSchema
     .optional()
     .describe("Default assignee for the status"),
