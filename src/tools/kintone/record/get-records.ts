@@ -183,10 +183,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, filters, fields, orderBy, limit, offset },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, filters, fields, orderBy, limit, offset }, { client }) => {
   let query = filters ? buildQueryFromFilters(filters) : undefined;
 
   if (orderBy && orderBy.length > 0) {
@@ -213,20 +213,17 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     totalCount: true,
   });
 
+  // getRecords returns null only when totalCount is not requested.
+  if (response.totalCount === null) {
+    throw new Error("kintone did not return the total count of records");
+  }
+
   const result = {
     records: response.records,
     totalCount: response.totalCount,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getRecords = createTool(toolName, toolConfig, callback);

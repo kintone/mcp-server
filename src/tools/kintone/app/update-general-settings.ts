@@ -113,25 +113,17 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  params,
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async (params, { client }) => {
   const response = await client.app.updateAppSettings(params);
 
   const result = {
     revision: response.revision,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const updateGeneralSettings = createTool(toolName, toolConfig, callback);

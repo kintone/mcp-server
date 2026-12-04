@@ -93,25 +93,17 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, lang, preview },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, lang, preview }, { client }) => {
   const response = await client.app.getProcessManagement({
     app,
     lang,
     preview,
   });
 
-  return {
-    structuredContent: response,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(response, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: response };
 };
 
 export const getProcessManagement = createTool(toolName, toolConfig, callback);

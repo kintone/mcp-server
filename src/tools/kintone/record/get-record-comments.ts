@@ -77,10 +77,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, record, order, limit, offset },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, record, order, limit, offset }, { client }) => {
   const response = await client.record.getRecordComments({
     app,
     record,
@@ -95,15 +95,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     newer: response.newer,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getRecordComments = createTool(toolName, toolConfig, callback);
