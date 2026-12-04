@@ -114,7 +114,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     fixedMember,
   });
   const result = {
-    id: response.id,
+    id: String(response.id),
   };
 
   return createToolResult(result);
