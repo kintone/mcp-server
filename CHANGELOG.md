@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.13.0](https://github.com/kintone/mcp-server/compare/1.12.0...1.13.0) (2026-12-04)
+
+
+### Features
+
+* add kintone-patch-form-layout to change part of the form layout ([#623](https://github.com/kintone/mcp-server/issues/623)) ([959927e](https://github.com/kintone/mcp-server/commit/959927eec56d8a9525f260caab0466f02281d5cd))
+* require assignee and revision in kintone-update-statuses records ([#624](https://github.com/kintone/mcp-server/issues/624)) ([53ad895](https://github.com/kintone/mcp-server/commit/53ad8958b7b51ed46a5e53ce59b75fbfd890d464))
+
+
+### Bug Fixes
+
+* **deps:** update cross-spawn past its advisory [security] ([#628](https://github.com/kintone/mcp-server/issues/628)) ([80c9df4](https://github.com/kintone/mcp-server/commit/80c9df4fc27f22523278250f750121485ecb00d7))
+
 ## [1.12.0](https://github.com/kintone/mcp-server/compare/1.11.4...1.12.0) (2026-12-03)
 
 
