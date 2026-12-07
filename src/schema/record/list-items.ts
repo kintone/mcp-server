@@ -50,7 +50,7 @@ const fieldCodeSchema = requiredString("Pass the field code").describe(
 const valueSchema = requiredString(
   'Pass one value, or "" to leave the field empty',
 ).describe(
-  'One value: text, a number as a numeric string (e.g. "123.45"), DATE as "YYYY-MM-DD", TIME as "HH:mm", DATETIME, CREATED_TIME, and UPDATED_TIME as ISO 8601 (e.g. "2025-01-01T13:30:00Z"), one option, or one user login name, organization code, or group code. "" empties the field',
+  'One value: text, a number as a numeric string (e.g. "123.45"), DATE as "YYYY-MM-DD", TIME as "HH:mm", DATETIME as ISO 8601 (e.g. "2025-01-01T13:30:00Z"), one option, or one user login name, organization code, or group code. "" empties the field',
 );
 const tableSchema = requiredString(
   "Pass the field code of the SUBTABLE",
@@ -297,7 +297,7 @@ const reportRepeatedRows = (
 const descriptionsOf = {
   add: {
     fields:
-      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value. value "" leaves the field empty (RADIO_BUTTON, CREATOR, MODIFIER, CREATED_TIME, and UPDATED_TIME cannot be emptied). Leave the list out when there are none',
+      'Field values outside SUBTABLEs, one item for each value: { record, fieldCode, type, value }. For CHECK_BOX, MULTI_SELECT, USER_SELECT, ORGANIZATION_SELECT, and GROUP_SELECT, give one item for each selected value. CREATED_TIME and UPDATED_TIME take ISO 8601, as DATETIME does. value "" leaves the field empty (RADIO_BUTTON, CREATOR, MODIFIER, CREATED_TIME, and UPDATED_TIME cannot be emptied). Leave the list out when there are none',
     rows: 'SUBTABLE rows in order: { record, table, row }, where row is a name such as "n1". Every row that has cells in tableCells must be listed. Leave the list out when there are no rows',
     tableCells:
       "Cell values of SUBTABLE rows, one item for each value: { record, table, row, fieldCode, type, value }, with the row as named in rows. Values work as in fields. Leave the list out when there are none",
