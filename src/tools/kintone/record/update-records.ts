@@ -42,10 +42,12 @@ const updateRecordSchema = itemSchema(
   },
   "Give the values in fields, rows, tableCells, and deleteRows",
 ).superRefine(({ record }, ctx) => {
-  if (!/^\d+$/.test(record)) {
+  // Record IDs are compared as strings, so "05" would not match "5".
+  if (!/^(0|[1-9]\d*)$/.test(record)) {
     ctx.addIssue({
       code: "custom",
-      message: "record must be a record ID (numeric value as string)",
+      message:
+        "record must be a record ID (numeric value as string) without leading zeros",
       path: ["record"],
     });
   }

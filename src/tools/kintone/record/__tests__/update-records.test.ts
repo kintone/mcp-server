@@ -126,6 +126,30 @@ describe("update-records tool", () => {
           },
         ]);
       });
+
+      // "05" would pass the duplicate check next to "5" and send record 5
+      // twice, once with every row of the SUBTABLE removed.
+      it("rejects a record ID with leading zeros", () => {
+        expect(
+          inputSchema
+            .safeParse({
+              app: "123",
+              records: [
+                { record: "5", revision: "-1" },
+                { record: "05", revision: "-1" },
+              ],
+              rows: [row("items", "n1", "5")],
+              fields: [field("items", "SUBTABLE", "", "05")],
+            })
+            .error?.issues.map(({ path, message }) => ({ path, message })),
+        ).toEqual([
+          {
+            path: ["records", 1, "record"],
+            message:
+              "record must be a record ID (numeric value as string) without leading zeros",
+          },
+        ]);
+      });
     });
 
     // An item in the shape before flat lists would otherwise lose its values
