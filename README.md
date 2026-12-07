@@ -199,6 +199,7 @@ export HTTPS_PROXY="http://username:password@proxy.example.com:8080"
 | `kintone-get-form-layout`         | アプリのフォームレイアウトを取得       | true         | false           | true           | false         |
 | `kintone-update-form-fields`      | アプリのフィールド設定を更新           | false        | true            | false          | false         |
 | `kintone-update-form-layout`      | アプリのフォームレイアウトを更新       | false        | true            | false          | false         |
+| `kintone-patch-form-layout`       | アプリのフォームレイアウトの一部を変更 | false        | true            | true           | false         |
 | `kintone-delete-form-fields`      | アプリのフィールドを削除               | false        | true            | true           | false         |
 | `kintone-get-process-management`  | プロセス管理設定を取得                 | true         | false           | true           | false         |
 | `kintone-get-app-deploy-status`   | アプリ設定の運用環境への反映状況確認   | true         | false           | true           | false         |

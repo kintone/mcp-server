@@ -208,6 +208,7 @@ export HTTPS_PROXY="http://username:password@proxy.example.com:8080"
 | `kintone-get-form-layout`         | Get app form layout                                | true         | false           | true           | false         |
 | `kintone-update-form-fields`      | Update app field settings                          | false        | true            | false          | false         |
 | `kintone-update-form-layout`      | Update app form layout                             | false        | true            | false          | false         |
+| `kintone-patch-form-layout`       | Change part of the form layout                     | false        | true            | true           | false         |
 | `kintone-delete-form-fields`      | Delete app fields                                  | false        | true            | true           | false         |
 | `kintone-get-process-management`  | Get process management settings                    | true         | false           | true           | false         |
 | `kintone-get-app-deploy-status`   | Check app settings deployment status to production | true         | false           | true           | false         |

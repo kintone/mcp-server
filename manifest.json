@@ -3,7 +3,7 @@
   "manifest_version": "0.2",
   "name": "@kintone/mcp-server",
   "display_name": "Kintone MCP Server",
-  "version": "1.11.4",
+  "version": "1.12.0",
   "description": "The official MCP Server for Kintone",
   "long_description": "This extension provides Model Context Protocol (MCP) server capabilities for Kintone, allowing AI assistants to interact with your Kintone applications.",
   "author": {
@@ -67,6 +67,10 @@
     {
       "name": "kintone-update-form-layout",
       "description": "Update form layout settings in a Kintone app"
+    },
+    {
+      "name": "kintone-patch-form-layout",
+      "description": "Change part of the form layout of a Kintone app: element values, Label, Blank space and Border elements, and the places of elements and rows"
     },
     {
       "name": "kintone-delete-form-fields",

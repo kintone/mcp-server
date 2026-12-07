@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/kintone/mcp-server/compare/1.11.4...1.12.0) (2026-12-03)
+
+
+### Features
+
+* advertise tool annotations for every tool ([#622](https://github.com/kintone/mcp-server/issues/622)) ([f89e341](https://github.com/kintone/mcp-server/commit/f89e3418579c654599b4f35f890ffb27f47158e9))
+
 ## [1.11.4](https://github.com/kintone/mcp-server/compare/1.11.3...1.11.4) (2026-11-12)
 
 

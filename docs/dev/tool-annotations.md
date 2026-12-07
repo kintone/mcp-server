@@ -18,6 +18,7 @@ Under this rule, a write that succeeds again on a second call is idempotent only
 ## Tools that are easy to get wrong
 
 - `kintone-update-*`: they overwrite existing settings or data, so `destructiveHint` is `true`. A second call with the same arguments succeeds again, so `idempotentHint` is `false`. `kintone-update-space` has no revision, but each call updates the modified time of the space.
+- `kintone-patch-form-layout`: it requires a revision and rejects `"-1"`, so a second call with the same arguments fails because the revision no longer matches, and nothing changes. `idempotentHint` is `true`, unlike `kintone-update-form-layout`, which is `false`.
 - `kintone-deploy-app`: it overwrites the production settings with the preview settings and cannot be undone, so `destructiveHint` is `true`. What a second call with the same arguments does depends on the pending changes in the preview environment, so `idempotentHint` is `false`.
 - `kintone-update-statuses`: after the first call moves a record to the next status, a second call fails if the new status has no action of the same name. If it has one, for example when an approval has several steps, the second call succeeds and moves the record further. `idempotentHint` is `false`.
 - `kintone-delete-*`: a second call fails because the target is gone, and nothing changes, so `idempotentHint` is `true`.
