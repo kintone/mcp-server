@@ -159,10 +159,10 @@ const toRow = (row: string, cells: readonly CellItem[]) => ({
  * @param lists - `records` and the lists validated by `updateRecordListsShape`
  * @returns The field codes of the SUBTABLEs, keyed by record ID. Records that
  *   change no SUBTABLE rows are left out
- * @throws Error listing every problem when an item points at a record or row
- *   that is not listed, a row is both changed and deleted, a SUBTABLE is given
- *   both in fields and in rows, tableCells, or deleteRows, or a record has
- *   nothing to update
+ * @throws Error listing every problem when an item points at a record that is
+ *   not in records or a new row that is not in rows, a row is both changed and
+ *   deleted, a SUBTABLE is given both in fields and in rows, tableCells, or
+ *   deleteRows, or a record has nothing to update
  */
 export const tablesToRead = (
   lists: UpdateRecordLists,
