@@ -26,8 +26,8 @@ const requiredString = (whenMissing: string) =>
       issue.input === undefined ? `Required. ${whenMissing}` : undefined,
   });
 
-// kintone sets CREATED_TIME, UPDATED_TIME, CREATOR, and MODIFIER only when a
-// record is added.
+// A caller can give CREATED_TIME, UPDATED_TIME, CREATOR, and MODIFIER only when
+// a record is added.
 const fieldTypesOf = {
   add: [...Object.keys(fieldTypeRules), subtableType],
   update: [...Object.keys(cellTypeRules), subtableType],
