@@ -414,7 +414,17 @@ describe("update-records tool", () => {
             items: { type: "SINGLE_LINE_TEXT", value: "x" },
           },
         ],
-        message: '"items" is not a SUBTABLE of the app',
+        message: '"items" is not a SUBTABLE of the app, or it cannot be viewed',
+      },
+      {
+        description: "a SUBTABLE that cannot be viewed",
+        records: [
+          {
+            $id: { type: "__ID__", value: "1" },
+            $revision: { type: "__REVISION__", value: "5" },
+          },
+        ],
+        message: '"items" is not a SUBTABLE of the app, or it cannot be viewed',
       },
     ])(
       "should reject $description before updating",

@@ -126,8 +126,11 @@ const toCurrentRecord = (
       rowIds: new Map(
         tables.map((table) => {
           const rows = readRowsSchema.safeParse(fields[table]);
+          // Get Records leaves out the fields the caller cannot view.
           if (!rows.success) {
-            throw new Error(`"${table}" is not a SUBTABLE of the app`);
+            throw new Error(
+              `"${table}" is not a SUBTABLE of the app, or it cannot be viewed`,
+            );
           }
           return [table, rows.data.value.map(({ id }) => id)];
         }),
