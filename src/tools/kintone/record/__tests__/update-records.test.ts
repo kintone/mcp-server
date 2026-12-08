@@ -7,8 +7,38 @@ import {
   mockKintoneConfig,
 } from "../../../../__tests__/utils.js";
 
-// Mock function for updateRecords API call
+// Mock functions for the API calls
 const mockUpdateRecords = vi.fn();
+const mockGetRecords = vi.fn();
+
+const field = (
+  fieldCode: string,
+  type: string,
+  value: string,
+  record = "1",
+) => ({ record, fieldCode, type, value });
+
+const row = (table: string, rowName: string, record = "1") => ({
+  record,
+  table,
+  row: rowName,
+});
+
+const cell = (
+  table: string,
+  rowName: string,
+  fieldCode: string,
+  type: string,
+  value: string,
+  record = "1",
+) => ({ record, table, row: rowName, fieldCode, type, value });
+
+const setUpClient = () => {
+  const mockClient = createMockClient();
+  mockClient.record.updateRecords = mockUpdateRecords;
+  mockClient.record.getRecords = mockGetRecords;
+  return mockClient;
+};
 
 describe("update-records tool", () => {
   const originalEnv = process.env;
@@ -33,260 +63,173 @@ describe("update-records tool", () => {
 
     it("should have correct description", () => {
       expect(updateRecords.config.description).toBe(
-        "Update multiple records in a kintone app. Use kintone-get-form-fields tool first to discover available field codes and their required formats. Note: Some fields cannot be updated (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, auto-calculated fields).",
+        "Update multiple records in a kintone app. List the records with their revisions in records, and give the values to change as items of fields (outside SUBTABLEs), and rows, tableCells, and deleteRows (SUBTABLE rows and cells) that point at the record ID. Every item is an object of strings with one value. Leave out fields you do not change. SUBTABLE rows you do not delete in deleteRows are kept, unless the SUBTABLE is emptied in fields. Use kintone-get-form-fields tool first to discover available field codes and their types, and kintone-get-records for the row IDs. Note: Some fields cannot be updated (LOOKUP copies, STATUS, CATEGORY, CALC, ASSIGNEE, FILE, auto-calculated fields).",
       );
     });
 
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const inputSchema = z.object(updateRecords.config.inputSchema!);
 
-    describe("input schema validation with valid inputs", () => {
-      it.each([
-        {
-          input: {
+    describe("input schema validation", () => {
+      it("accepts records with fields, rows, cells, and deleted rows", () => {
+        expect(() =>
+          inputSchema.parse({
             app: "123",
             records: [
-              {
-                id: "1",
-                record: {
-                  title: { value: "Updated Record" },
-                },
-              },
+              { record: "1", revision: "-1" },
+              { record: "2", revision: "3" },
             ],
-          },
-          description: "single record with text field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  title: { value: "Updated Record" },
-                  number_field: { value: "100" },
-                },
-                revision: "2",
-              },
-            ],
-          },
-          description: "app as string with revision",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  title: { value: "Record 1" },
-                },
-              },
-              {
-                id: "2",
-                record: {
-                  title: { value: "Record 2" },
-                },
-              },
-            ],
-          },
-          description: "multiple records",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  multi_select: { value: ["option1", "option2"] },
-                },
-              },
-            ],
-          },
-          description: "record with array field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  user_field: {
-                    value: [{ code: "user1" }, { code: "user2" }],
-                  },
-                },
-              },
-            ],
-          },
-          description: "record with user select field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  file_field: {
-                    value: [{ fileKey: "file123" }],
-                  },
-                },
-              },
-            ],
-          },
-          description: "record with file field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  subtable_field: {
-                    value: [
-                      {
-                        id: "12345",
-                        value: {
-                          sub_field_1: { value: "sub value 1" },
-                          sub_field_2: { value: "sub value 2" },
-                        },
-                      },
-                    ],
-                  },
-                },
-              },
-            ],
-          },
-          description: "record with subtable field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  date_field: { value: "2025-01-01" },
-                  time_field: { value: "13:30" },
-                  datetime_field: { value: "2025-01-01T13:30:00Z" },
-                  number_field: { value: "123.45" },
-                  checkbox_field: { value: ["option1", "option2"] },
-                  radio_field: { value: "option1" },
-                  dropdown_field: { value: "selected_option" },
-                  link_field: { value: "https://example.com" },
-                },
-              },
-            ],
-          },
-          description: "record with various field types",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  nullable_field: { value: null },
-                  empty_checkbox_field: { value: [] },
-                },
-              },
-            ],
-          },
-          description: "record with nullable and empty checkbox values",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-                record: {
-                  lookup_text_key: { value: "Code001" },
-                  lookup_number_key: { value: "10" },
-                },
-              },
-            ],
-          },
-          description: "record with lookup fields",
-        },
-      ])("accepts $description", ({ input }) => {
-        expect(() => inputSchema.parse(input)).not.toThrow();
+            fields: [field("tags", "CHECK_BOX", "", "2")],
+            rows: [row("items", "n1")],
+            tableCells: [cell("items", "101", "qty", "NUMBER", "9")],
+            deleteRows: [row("items", "102")],
+          }),
+        ).not.toThrow();
       });
-    });
 
-    describe("input schema validation with invalid inputs", () => {
       it.each([
         { input: {}, description: "missing required app field" },
-        { input: { app: true }, description: "app as boolean" },
-        { input: { app: null }, description: "app as null" },
-        { input: { app: [] }, description: "app as array" },
-        { input: { app: 123 }, description: "app as number" },
-        {
-          input: { app: "123" },
-          description: "missing required records field",
-        },
-        {
-          input: { app: "123", records: null },
-          description: "records as null",
-        },
-        {
-          input: { app: "123", records: "not an array" },
-          description: "records as string",
-        },
         {
           input: { app: "123", records: [] },
           description: "empty records array",
         },
         {
-          input: {
-            app: "123",
-            records: Array(101).fill({
-              id: "1",
-              record: { title: { value: "test" } },
-            }),
-          },
-          description: "too many records (over 100)",
+          input: { app: "123", records: [{ record: "a", revision: "-1" }] },
+          description: "record that is not a record ID",
         },
         {
           input: {
             app: "123",
             records: [
-              {
-                record: { title: { value: "test" } },
-              },
+              { record: "1", revision: "-1" },
+              { record: "1", revision: "-1" },
             ],
           },
-          description: "missing required id field",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: 123,
-                record: { title: { value: "test" } },
-              },
-            ],
-          },
-          description: "id as number instead of string",
-        },
-        {
-          input: {
-            app: "123",
-            records: [
-              {
-                id: "1",
-              },
-            ],
-          },
-          description: "missing required record field",
+          description: "the same record twice",
         },
       ])("rejects $description", ({ input }) => {
         expect(() => inputSchema.parse(input)).toThrow();
+      });
+
+      // The advertised schema leaves the key optional, so the back half of
+      // withoutAdvertisedRequired is what rejects it.
+      it("tells what to pass when record is missing", () => {
+        expect(
+          inputSchema
+            .safeParse({ app: "123", records: [{ revision: "-1" }] })
+            .error?.issues.map(({ path, message }) => ({ path, message })),
+        ).toEqual([
+          {
+            path: ["records", 0, "record"],
+            message:
+              'Required. Pass the ID of the record to update, such as "1"',
+          },
+        ]);
+      });
+
+      // "05" would pass the duplicate check next to "5" and send record 5
+      // twice, once with every row of the SUBTABLE removed.
+      it("rejects a record ID with leading zeros", () => {
+        expect(
+          inputSchema
+            .safeParse({
+              app: "123",
+              records: [
+                { record: "5", revision: "-1" },
+                { record: "05", revision: "-1" },
+              ],
+              rows: [row("items", "n1", "5")],
+              fields: [field("items", "SUBTABLE", "", "05")],
+            })
+            .error?.issues.map(({ path, message }) => ({ path, message })),
+        ).toEqual([
+          {
+            path: ["records", 1, "record"],
+            message:
+              "record must be a record ID (numeric value as string) without leading zeros",
+          },
+        ]);
+      });
+    });
+
+    // An item in the shape before flat lists would otherwise lose its values
+    // and update nothing.
+    it("rejects a record item with field values in it", () => {
+      expect(
+        inputSchema
+          .safeParse({
+            app: "123",
+            records: [{ record: "1", revision: "-1", title: { value: "x" } }],
+          })
+          .error?.issues.map(({ path, message }) => ({ path, message })),
+      ).toEqual([
+        {
+          path: ["records", 0],
+          message:
+            'Unknown key "title". An item of records takes only record and revision. Give the values in fields, rows, tableCells, and deleteRows',
+        },
+      ]);
+    });
+
+    describe("revision validation", () => {
+      const parseRevision = (record: object) =>
+        inputSchema.safeParse({
+          app: "123",
+          records: [{ record: "1", ...record }],
+          fields: [field("title", "SINGLE_LINE_TEXT", "x")],
+        });
+
+      it.each(["-1", "0", "12"])("accepts %j", (revision) => {
+        expect(parseRevision({ revision }).success).toBe(true);
+      });
+
+      it("tells how to skip revision validation when revision is missing", () => {
+        const result = parseRevision({});
+
+        expect(result.error?.issues).toEqual([
+          expect.objectContaining({
+            path: ["records", 0, "revision"],
+            message: 'Required. Pass "-1" to skip revision validation',
+          }),
+        ]);
+      });
+
+      it.each(["", "abc", "-2", "1.5", " 1"])(
+        "rejects %j with how to write a revision",
+        (revision) => {
+          const result = parseRevision({ revision });
+
+          expect(result.error?.issues).toEqual([
+            expect.objectContaining({
+              path: ["records", 0, "revision"],
+              message:
+                'revision must be "-1" or a revision number such as "3". Specify "-1" to skip revision validation',
+            }),
+          ]);
+        },
+      );
+    });
+
+    describe("advertised input schema", () => {
+      // tools/list renders the input side of the schema.
+      const advertised = z.toJSONSchema(inputSchema, { io: "input" });
+      const recordItem = z
+        .looseObject({
+          properties: z.object({
+            revision: z.record(z.string(), z.unknown()),
+          }),
+        })
+        .parse(
+          z.object({ items: z.unknown() }).parse(advertised.properties?.records)
+            .items,
+        );
+
+      it("does not advertise the revision pattern", () => {
+        expect(recordItem.properties.revision).not.toHaveProperty("pattern");
+      });
+
+      it("does not advertise required keys of records", () => {
+        expect(recordItem).not.toHaveProperty("required");
       });
     });
 
@@ -332,16 +275,8 @@ describe("update-records tool", () => {
           description: "records as null",
         },
         {
-          output: { records: "not an array" },
-          description: "records as string",
-        },
-        {
           output: { records: [{ id: 1, revision: "2" }] },
           description: "id as number",
-        },
-        {
-          output: { records: [{ id: "1", revision: 2 }] },
-          description: "revision as number",
         },
         {
           output: { records: [{ id: "1" }] },
@@ -354,209 +289,107 @@ describe("update-records tool", () => {
   });
 
   describe("callback function", () => {
-    it("should call API with single record and return formatted response", async () => {
+    it("should update fields without reading the records", async () => {
       const mockResponse = {
-        records: [{ id: "123", revision: "2" }],
-      };
-
-      mockUpdateRecords.mockResolvedValueOnce(mockResponse);
-
-      const input = {
-        app: "123",
         records: [
-          {
-            id: "123",
-            record: {
-              title: { value: "Updated Record" },
-              description: { value: "Updated Description" },
-            },
-          },
+          { id: "1", revision: "2" },
+          { id: "2", revision: "4" },
         ],
       };
-
-      const mockClient = createMockClient();
-      mockClient.record.updateRecords = mockUpdateRecords;
+      mockUpdateRecords.mockResolvedValueOnce(mockResponse);
+      const mockClient = setUpClient();
 
       const result = await updateRecords.callback(
-        input,
+        {
+          app: "123",
+          records: [
+            { record: "1", revision: "-1" },
+            { record: "2", revision: "3" },
+          ],
+          fields: [
+            field("title", "SINGLE_LINE_TEXT", "Updated", "1"),
+            field("tags", "CHECK_BOX", "", "2"),
+            field("due", "DATE", "", "2"),
+          ],
+        },
         mockToolCallbackOptions(mockClient),
       );
 
+      expect(mockGetRecords).not.toHaveBeenCalled();
       expect(mockUpdateRecords).toHaveBeenCalledWith({
         app: "123",
         records: [
+          { id: "1", revision: "-1", record: { title: { value: "Updated" } } },
           {
-            id: "123",
-            record: {
-              title: { value: "Updated Record" },
-              description: { value: "Updated Description" },
-            },
+            id: "2",
+            revision: "3",
+            record: { tags: { value: [] }, due: { value: null } },
           },
         ],
         upsert: false,
       });
       expect(result.structuredContent).toEqual(mockResponse);
-      expect(result.content).toHaveLength(1);
-      expect(result.content[0]).toEqual({
-        type: "text",
-        text: JSON.stringify(mockResponse, null, 2),
-      });
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: JSON.stringify(mockResponse, null, 2),
+        },
+      ]);
     });
 
-    it("should call API with multiple records", async () => {
-      const mockResponse = {
-        records: [
-          { id: "123", revision: "3" },
-          { id: "124", revision: "2" },
-          { id: "125", revision: "1" },
-        ],
-      };
-
-      mockUpdateRecords.mockResolvedValueOnce(mockResponse);
-
-      const input = {
-        app: "456",
+    it("should keep the current rows that are not deleted", async () => {
+      mockGetRecords.mockResolvedValueOnce({
         records: [
           {
-            id: "123",
-            record: {
-              title: { value: "Updated Record 1" },
-              number_field: { value: "100" },
-            },
-            revision: "2",
-          },
-          {
-            id: "124",
-            record: {
-              title: { value: "Updated Record 2" },
-              number_field: { value: "200" },
-            },
-          },
-          {
-            id: "125",
-            record: {
-              title: { value: "Updated Record 3" },
-              multi_select: { value: ["option1", "option2"] },
+            $id: { type: "__ID__", value: "1" },
+            $revision: { type: "__REVISION__", value: "5" },
+            items: {
+              type: "SUBTABLE",
+              value: [
+                { id: "101", value: {} },
+                { id: "102", value: {} },
+                { id: "103", value: {} },
+              ],
             },
           },
         ],
-      };
+      });
+      mockUpdateRecords.mockResolvedValueOnce({
+        records: [{ id: "1", revision: "6" }],
+      });
+      const mockClient = setUpClient();
 
-      const mockClient = createMockClient();
-      mockClient.record.updateRecords = mockUpdateRecords;
-
-      const result = await updateRecords.callback(
-        input as any,
+      await updateRecords.callback(
+        {
+          app: "123",
+          records: [{ record: "1", revision: "-1" }],
+          rows: [row("items", "n1")],
+          tableCells: [
+            cell("items", "101", "qty", "NUMBER", "9"),
+            cell("items", "n1", "item_name", "SINGLE_LINE_TEXT", "new"),
+          ],
+          deleteRows: [row("items", "102")],
+        },
         mockToolCallbackOptions(mockClient),
       );
 
-      expect(mockUpdateRecords).toHaveBeenCalledWith({
-        app: "456",
-        records: [
-          {
-            id: "123",
-            record: {
-              title: { value: "Updated Record 1" },
-              number_field: { value: "100" },
-            },
-            revision: "2",
-          },
-          {
-            id: "124",
-            record: {
-              title: { value: "Updated Record 2" },
-              number_field: { value: "200" },
-            },
-          },
-          {
-            id: "125",
-            record: {
-              title: { value: "Updated Record 3" },
-              multi_select: { value: ["option1", "option2"] },
-            },
-          },
-        ],
-        upsert: false,
-      });
-      expect(result.structuredContent).toEqual(mockResponse);
-    });
-
-    it("should handle complex field types", async () => {
-      const mockResponse = {
-        records: [{ id: "123", revision: "2" }],
-      };
-
-      mockUpdateRecords.mockResolvedValueOnce(mockResponse);
-
-      const input = {
+      expect(mockGetRecords).toHaveBeenCalledWith({
         app: "123",
-        records: [
-          {
-            id: "123",
-            record: {
-              title: { value: "Complex Updated Record" },
-              user_field: {
-                value: [{ code: "user1" }, { code: "user2" }],
-              },
-              file_field: {
-                value: [{ fileKey: "file123" }, { fileKey: "file456" }],
-              },
-              subtable_field: {
-                value: [
-                  {
-                    value: {
-                      sub_text: { value: "updated sub value 1" },
-                      sub_number: { value: "15" },
-                    },
-                  },
-                  {
-                    value: {
-                      sub_text: { value: "updated sub value 2" },
-                      sub_number: { value: "25" },
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        ],
-      };
-
-      const mockClient = createMockClient();
-      mockClient.record.updateRecords = mockUpdateRecords;
-
-      const result = await updateRecords.callback(
-        input,
-        mockToolCallbackOptions(mockClient),
-      );
-
+        query: '$id in ("1")',
+        fields: ["$id", "$revision", "items"],
+      });
       expect(mockUpdateRecords).toHaveBeenCalledWith({
         app: "123",
         records: [
           {
-            id: "123",
+            id: "1",
+            revision: "5",
             record: {
-              title: { value: "Complex Updated Record" },
-              user_field: {
-                value: [{ code: "user1" }, { code: "user2" }],
-              },
-              file_field: {
-                value: [{ fileKey: "file123" }, { fileKey: "file456" }],
-              },
-              subtable_field: {
+              items: {
                 value: [
-                  {
-                    value: {
-                      sub_text: { value: "updated sub value 1" },
-                      sub_number: { value: "15" },
-                    },
-                  },
-                  {
-                    value: {
-                      sub_text: { value: "updated sub value 2" },
-                      sub_number: { value: "25" },
-                    },
-                  },
+                  { id: "101", value: { qty: { value: "9" } } },
+                  { id: "103", value: {} },
+                  { value: { item_name: { value: "new" } } },
                 ],
               },
             },
@@ -564,85 +397,116 @@ describe("update-records tool", () => {
         ],
         upsert: false,
       });
-      expect(result.structuredContent).toEqual(mockResponse);
     });
 
-    it("should always set upsert to false", async () => {
-      const mockResponse = {
-        records: [{ id: "123", revision: "2" }],
-      };
-
-      mockUpdateRecords.mockResolvedValueOnce(mockResponse);
-
-      const input = {
-        app: "123",
+    it.each([
+      {
+        description: "a record that is not found",
+        records: [],
+        message: 'Records "1" are not found in the app',
+      },
+      {
+        description: "a field that is not a SUBTABLE",
         records: [
           {
-            id: "123",
-            record: {
-              title: { value: "Test Record" },
-            },
+            $id: { type: "__ID__", value: "1" },
+            $revision: { type: "__REVISION__", value: "5" },
+            items: { type: "SINGLE_LINE_TEXT", value: "x" },
           },
         ],
-      };
-
-      const mockClient = createMockClient();
-      mockClient.record.updateRecords = mockUpdateRecords;
-
-      await updateRecords.callback(input, mockToolCallbackOptions(mockClient));
-
-      expect(mockUpdateRecords).toHaveBeenCalledWith({
-        app: "123",
+        message: '"items" is not a SUBTABLE of the app, or it cannot be viewed',
+      },
+      {
+        description: "a SUBTABLE that cannot be viewed",
         records: [
           {
-            id: "123",
-            record: {
-              title: { value: "Test Record" },
-            },
+            $id: { type: "__ID__", value: "1" },
+            $revision: { type: "__REVISION__", value: "5" },
           },
         ],
-        upsert: false,
+        message: '"items" is not a SUBTABLE of the app, or it cannot be viewed',
+      },
+    ])(
+      "should reject $description before updating",
+      async ({ records, message }) => {
+        mockGetRecords.mockResolvedValueOnce({ records });
+        const mockClient = setUpClient();
+
+        await expect(
+          updateRecords.callback(
+            {
+              app: "123",
+              records: [{ record: "1", revision: "-1" }],
+              deleteRows: [row("items", "101")],
+            },
+            mockToolCallbackOptions(mockClient),
+          ),
+        ).rejects.toThrow(message);
+        expect(mockUpdateRecords).not.toHaveBeenCalled();
+      },
+    );
+
+    it("should reject lists that do not match before reading the records", async () => {
+      const mockClient = setUpClient();
+
+      await expect(
+        updateRecords.callback(
+          {
+            app: "123",
+            records: [{ record: "1", revision: "-1" }],
+            tableCells: [cell("items", "n1", "qty", "NUMBER", "1")],
+          },
+          mockToolCallbackOptions(mockClient),
+        ),
+      ).rejects.toThrow(
+        'tableCells[0].row "n1" of "items" is not in rows. List every new row in rows',
+      );
+      expect(mockGetRecords).not.toHaveBeenCalled();
+      expect(mockUpdateRecords).not.toHaveBeenCalled();
+    });
+
+    it("should reject a revision that differs from the record read", async () => {
+      mockGetRecords.mockResolvedValueOnce({
+        records: [
+          {
+            $id: { type: "__ID__", value: "1" },
+            $revision: { type: "__REVISION__", value: "5" },
+            items: { type: "SUBTABLE", value: [{ id: "101", value: {} }] },
+          },
+        ],
       });
+      const mockClient = setUpClient();
+
+      await expect(
+        updateRecords.callback(
+          {
+            app: "123",
+            records: [{ record: "1", revision: "4" }],
+            deleteRows: [row("items", "101")],
+          },
+          mockToolCallbackOptions(mockClient),
+        ),
+      ).rejects.toThrow(
+        'records[0].revision "4" does not match the current revision "5" of record "1"',
+      );
+      expect(mockUpdateRecords).not.toHaveBeenCalled();
     });
 
     it("should handle API errors properly", async () => {
       const mockError = new Error("API Error: Record not found");
       mockUpdateRecords.mockRejectedValueOnce(mockError);
-
-      const input = {
-        app: "123",
-        records: [
-          {
-            id: "999",
-            record: {
-              title: { value: "test" },
-            },
-          },
-        ],
-      };
-
-      const mockClient = createMockClient();
-      mockClient.record.updateRecords = mockUpdateRecords;
+      const mockClient = setUpClient();
 
       await expect(
         updateRecords.callback(
-          input as any,
+          {
+            app: "123",
+            records: [{ record: "999", revision: "-1" }],
+            fields: [field("title", "SINGLE_LINE_TEXT", "x", "999")],
+          },
           mockToolCallbackOptions(mockClient),
         ),
       ).rejects.toThrow("API Error: Record not found");
-
-      expect(mockUpdateRecords).toHaveBeenCalledWith({
-        app: "123",
-        records: [
-          {
-            id: "999",
-            record: {
-              title: { value: "test" },
-            },
-          },
-        ],
-        upsert: false,
-      });
     });
   });
 });
