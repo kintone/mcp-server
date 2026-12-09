@@ -161,5 +161,22 @@ describe("add-space-from-template tool", () => {
         text: JSON.stringify({ id: "200" }),
       });
     });
+
+    it("should return the space ID as a string when kintone returns a number", async () => {
+      mockAddSpaceFromTemplate.mockResolvedValueOnce({ id: 200 });
+
+      const mockClient = createMockClient();
+      mockClient.space.addSpaceFromTemplate = mockAddSpaceFromTemplate;
+
+      const result = await addSpaceFromTemplate.callback(
+        { id: "100", name: "From Template", members: [] },
+        { client: mockClient },
+      );
+
+      expect(result.structuredContent).toEqual({ id: "200" });
+      expect(result.content).toEqual([
+        { type: "text", text: JSON.stringify({ id: "200" }) },
+      ]);
+    });
   });
 });

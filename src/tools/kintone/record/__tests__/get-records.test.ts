@@ -451,5 +451,16 @@ describe("get-records tool", () => {
         totalCount: "42",
       });
     });
+
+    it("should throw when kintone returns no total count", async () => {
+      mockGetRecords.mockResolvedValueOnce({ records: [], totalCount: null });
+
+      const mockClient = createMockClient();
+      mockClient.record.getRecords = mockGetRecords;
+
+      await expect(
+        getRecords.callback({ app: "123" }, { client: mockClient }),
+      ).rejects.toThrow("kintone did not return the total count of records");
+    });
   });
 });
