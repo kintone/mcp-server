@@ -179,6 +179,32 @@ describe("tool schemas", () => {
     ]);
   });
 
+  it("advertise the instructions kintone returns on each process status", async () => {
+    // Every nested object rejects extra properties, so a status key kintone
+    // returns but the schema lacks fails the client's output validation.
+    const advertised = await listTools();
+
+    const processManagement = advertised.find(
+      (tool) => tool.name === "kintone-get-process-management",
+    );
+    const states = processManagement?.outputSchema?.properties?.states as {
+      anyOf: Array<{
+        type: string;
+        additionalProperties?: {
+          properties: Record<string, { type?: unknown }>;
+          required: string[];
+        };
+      }>;
+    };
+    const state = states.anyOf.find(
+      (branch) => branch.type === "object",
+    )?.additionalProperties;
+
+    expect(state?.properties.instructions?.type).toBe("string");
+    // Some kintone environments do not return instructions yet.
+    expect(state?.required).not.toContain("instructions");
+  });
+
   it("declare a type for every top-level input property", async () => {
     // A property built only from oneOf/anyOf has no top-level "type", which
     // breaks clients that decide how to parse an argument from it.
