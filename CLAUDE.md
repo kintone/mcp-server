@@ -5,7 +5,7 @@
 ### 新しいツールの追加
 
 1. `src/tools/`にファイル作成
-2. `createTool`関数で定義し、`annotations`の4項目を`docs/dev/tool-annotations.md`の基準で付ける。callbackは`{ structuredContent }`を返す（`content`を省略すると`createTool`がJSONのtextを足す）
+2. `createTool`関数で定義し、`annotations`の4項目を`docs/dev/tool-annotations.md`の基準で付ける。`callback`は`{ structuredContent }`を返す（`content`を省略すると、`createTool`がJSONの`text`を足す。`outputSchema`にフィールドが無ければ`text`を足さない）
 3. `src/tools/index.ts`のtools配列に追加
 4. `src/tools/__tests__/annotations.test.ts`の期待値と、README（日英）のツール表に行を足す
 

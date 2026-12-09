@@ -46,18 +46,11 @@ export type Tool<
   callback: ToolCallback<InputArgs>;
 };
 
-/**
- * Callback that `createTool` registers with the MCP server.
- */
 export type ToolCallback<InputArgs extends ZodRawShape> = (
   args: z.infer<ZodObject<InputArgs>>,
   extra: ToolCallbackOptions,
 ) => Promise<CallToolResult>;
 
-/**
- * Result of a tool: the value of the output schema, and optionally the
- * content blocks to return instead of the value as JSON text.
- */
 export type KintoneToolResult<OutputArgs extends ZodRawShape> = {
   structuredContent: z.infer<ZodObject<OutputArgs>>;
   content?: CallToolResult["content"];

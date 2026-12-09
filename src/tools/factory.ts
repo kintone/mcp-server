@@ -10,9 +10,9 @@ import type {
 } from "./types/tool.js";
 
 /**
- * Builds the result returned to the client. Without content, the value is
- * returned as JSON text without indentation, for clients that read only
- * `content`. A tool whose output schema has no fields returns no text.
+ * Builds the result returned to the client. When the callback omits content,
+ * the value is returned as JSON text without indentation, or no text when the
+ * output schema has no fields. Content from the callback is returned as is.
  *
  * @param result - Result of the tool
  * @param outputSchema - Output schema of the tool
