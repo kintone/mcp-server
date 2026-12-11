@@ -43,10 +43,23 @@ export type Tool<
 > = {
   name: string;
   config: ToolConfig<InputArgs, OutputArgs>;
-  callback: KintoneToolCallback<InputArgs>;
+  callback: ToolCallback<InputArgs>;
 };
 
-export type KintoneToolCallback<InputArgs extends ZodRawShape> = (
+export type ToolCallback<InputArgs extends ZodRawShape> = (
   args: z.infer<ZodObject<InputArgs>>,
   extra: ToolCallbackOptions,
-) => CallToolResult | Promise<CallToolResult>;
+) => Promise<CallToolResult>;
+
+export type KintoneToolResult<OutputArgs extends ZodRawShape> = {
+  structuredContent: z.infer<ZodObject<OutputArgs>>;
+  content?: CallToolResult["content"];
+};
+
+export type KintoneToolCallback<
+  InputArgs extends ZodRawShape,
+  OutputArgs extends ZodRawShape,
+> = (
+  args: z.infer<ZodObject<InputArgs>>,
+  extra: ToolCallbackOptions,
+) => KintoneToolResult<OutputArgs> | Promise<KintoneToolResult<OutputArgs>>;

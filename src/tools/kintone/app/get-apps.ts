@@ -87,10 +87,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { ids, codes, name, spaceIds, offset, limit },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ ids, codes, name, spaceIds, offset, limit }, { client }) => {
   const response = await client.app.getApps({
     ids,
     codes,
@@ -115,15 +115,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     })),
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getApps = createTool(toolName, toolConfig, callback);

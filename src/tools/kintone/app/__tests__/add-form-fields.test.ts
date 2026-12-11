@@ -407,7 +407,7 @@ describe("add-form-fields tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify({ revision: "3" }, null, 2),
+        text: JSON.stringify({ revision: "3" }),
       });
     });
 
@@ -468,7 +468,7 @@ describe("add-form-fields tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify({ revision: "4" }, null, 2),
+        text: JSON.stringify({ revision: "4" }),
       });
     });
 

@@ -24,10 +24,10 @@ const outputSchema = {
   revision: z.string().describe("App configuration revision number"),
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, preview },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, preview }, { client }) => {
   const response = await client.app.getFormLayout({
     app,
     preview,
@@ -38,15 +38,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: response.revision,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getFormLayout = createTool(

@@ -168,10 +168,10 @@ const readCurrentRecords = async (
   return current;
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, ...lists },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, ...lists }, { client }) => {
   const current = await readCurrentRecords(client, app, tablesToRead(lists));
   const response = await client.record.updateRecords({
     app,
@@ -183,15 +183,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     records: response.records,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const updateRecords = createTool(toolName, toolConfig, callback);
