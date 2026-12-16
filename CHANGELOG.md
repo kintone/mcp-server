@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.13.0](https://github.com/kintone/mcp-server/compare/1.12.0...1.13.0) (2026-12-11)
+
+
+### Features
+
+* add kintone-patch-form-layout to change part of the form layout ([#623](https://github.com/kintone/mcp-server/issues/623)) ([959927e](https://github.com/kintone/mcp-server/commit/959927eec56d8a9525f260caab0466f02281d5cd))
+* require assignee and revision in kintone-update-statuses records ([#624](https://github.com/kintone/mcp-server/issues/624)) ([53ad895](https://github.com/kintone/mcp-server/commit/53ad8958b7b51ed46a5e53ce59b75fbfd890d464))
+* take kintone-add-records field values as flat lists ([#625](https://github.com/kintone/mcp-server/issues/625)) ([f401f99](https://github.com/kintone/mcp-server/commit/f401f99325403f8d0259b5502ee8e1ad8b324a5c))
+* take kintone-update-records field values as flat lists ([#626](https://github.com/kintone/mcp-server/issues/626)) ([457d853](https://github.com/kintone/mcp-server/commit/457d853ac9f11c29774204bf2b713b067e9bdf7f))
+
+
+### Bug Fixes
+
+* accept the instructions kintone returns on process statuses ([#635](https://github.com/kintone/mcp-server/issues/635)) ([cd494ae](https://github.com/kintone/mcp-server/commit/cd494ae8c68a6fbb36b1fa67409b75b1dbcbe197))
+* **deps:** update cross-spawn past its advisory [security] ([#628](https://github.com/kintone/mcp-server/issues/628)) ([80c9df4](https://github.com/kintone/mcp-server/commit/80c9df4fc27f22523278250f750121485ecb00d7))
+* update Node.js in the Docker image to v22.24.0 ([#637](https://github.com/kintone/mcp-server/issues/637)) ([f1bc1cb](https://github.com/kintone/mcp-server/commit/f1bc1cbf82fa2725e97b209c721773b8f34f9c21))
+
 ## [1.12.0](https://github.com/kintone/mcp-server/compare/1.11.4...1.12.0) (2026-12-03)
 
 
