@@ -168,7 +168,7 @@ describe("get-space tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockSpace, null, 2),
+        text: JSON.stringify(mockSpace),
       });
     });
   });

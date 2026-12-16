@@ -33,10 +33,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { id },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ id }, { client }) => {
   const space = await client.space.getSpace({ id });
   const result = {
     id: space.id,
@@ -62,15 +62,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     permissions: space.permissions,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getSpace = createTool(toolName, toolConfig, callback);

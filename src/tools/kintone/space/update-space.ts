@@ -91,7 +91,10 @@ const toolConfig = {
     openWorldHint: false,
   },
 };
-const callback: KintoneToolCallback<typeof inputSchema> = async (
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async (
   {
     id,
     name,
@@ -121,10 +124,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     permissions,
   });
 
-  return {
-    structuredContent: {},
-    content: [],
-  };
+  return { structuredContent: {} };
 };
 
 export const updateSpace = createTool(toolName, toolConfig, callback);

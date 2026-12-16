@@ -292,7 +292,7 @@ describe("patch-form-layout tool", () => {
       });
       expect(result.structuredContent).toEqual({ revision: "6" });
       expect(result.content).toEqual([
-        { type: "text", text: JSON.stringify({ revision: "6" }, null, 2) },
+        { type: "text", text: JSON.stringify({ revision: "6" }) },
       ]);
     });
 

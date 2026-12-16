@@ -153,7 +153,7 @@ describe("get-customization tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(data, null, 2),
+        text: JSON.stringify(data),
       });
     });
 
@@ -187,7 +187,7 @@ describe("get-customization tool", () => {
       expect(result.structuredContent).toEqual(data);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(data, null, 2),
+        text: JSON.stringify(data),
       });
     });
 

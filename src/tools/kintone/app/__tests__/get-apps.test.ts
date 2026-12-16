@@ -217,7 +217,7 @@ describe("get-apps tool - main functionality", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockAppsData, null, 2),
+        text: JSON.stringify(mockAppsData),
       });
     });
 
@@ -274,7 +274,7 @@ describe("get-apps tool - main functionality", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockAppsData, null, 2),
+        text: JSON.stringify(mockAppsData),
       });
     });
   });

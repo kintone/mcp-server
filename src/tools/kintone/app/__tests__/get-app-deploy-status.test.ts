@@ -168,7 +168,7 @@ describe("get-app-deploy-status tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(mockDeployStatusData, null, 2),
+        text: JSON.stringify(mockDeployStatusData),
       });
     });
 

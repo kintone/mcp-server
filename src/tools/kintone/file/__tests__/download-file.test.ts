@@ -137,7 +137,7 @@ describe("download-file tool", () => {
       expect(result.content).toHaveLength(1);
       expect(result.content[0]).toEqual({
         type: "text",
-        text: JSON.stringify(result.structuredContent, null, 2),
+        text: JSON.stringify(result.structuredContent),
       });
     });
 

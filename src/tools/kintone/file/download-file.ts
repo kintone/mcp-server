@@ -43,10 +43,10 @@ const toolConfig = {
     openWorldHint: false,
   },
 };
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { fileKey, fileName },
-  { client, attachmentsDir },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ fileKey, fileName }, { client, attachmentsDir }) => {
   // Check if download directory is configured
   if (!attachmentsDir) {
     throw new Error(
@@ -72,15 +72,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     fileSize: buffer.byteLength,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const downloadFile = createTool(toolName, toolConfig, callback);

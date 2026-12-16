@@ -80,10 +80,10 @@ const toolConfig = {
   rejectUnknownKeys: true,
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, ...lists },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, ...lists }, { client }) => {
   const response = await client.record.addRecords({
     app,
     records: toAddRecords(lists),
@@ -94,15 +94,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revisions: response.revisions,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const addRecords = createTool(toolName, toolConfig, callback);
