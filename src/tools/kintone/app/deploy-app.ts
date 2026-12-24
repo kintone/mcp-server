@@ -46,25 +46,17 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { apps, revert },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ apps, revert }, { client }) => {
   await client.app.deployApp({ apps, revert });
 
   const result = {
     message: `Deployment initiated for ${apps.length} app(s). Use kintone-get-app-deploy-status tool to check progress.`,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const deployApp = createTool(toolName, toolConfig, callback);

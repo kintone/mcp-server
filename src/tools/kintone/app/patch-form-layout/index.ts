@@ -85,7 +85,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async (
   {
     app,
     revision,
@@ -159,15 +162,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: response.revision,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const patchFormLayout = createTool(toolName, toolConfig, callback);

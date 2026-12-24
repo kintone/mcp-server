@@ -40,23 +40,15 @@ const toolConfig = {
     openWorldHint: false,
   },
 };
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { apps },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ apps }, { client }) => {
   const result = await client.app.getDeployStatus({
     apps,
   });
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const getAppDeployStatus = createTool(toolName, toolConfig, callback);

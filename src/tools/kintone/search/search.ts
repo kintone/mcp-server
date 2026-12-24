@@ -22,10 +22,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof searchInputSchema> = async (
-  input,
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof searchInputSchema,
+  typeof searchOutputSchema
+> = async (input, { client }) => {
   const { query, ...rest } = input;
   const response = await client.search({
     ...rest,
@@ -37,15 +37,7 @@ const callback: KintoneToolCallback<typeof searchInputSchema> = async (
     nextPageToken: response.nextPageToken,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text" as const,
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const search = createTool(toolName, toolConfig, callback);

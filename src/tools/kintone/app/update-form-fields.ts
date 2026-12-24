@@ -47,10 +47,10 @@ const toolConfig = {
   },
 };
 
-const callback: KintoneToolCallback<typeof inputSchema> = async (
-  { app, properties, revision },
-  { client },
-) => {
+const callback: KintoneToolCallback<
+  typeof inputSchema,
+  typeof outputSchema
+> = async ({ app, properties, revision }, { client }) => {
   const response = await client.app.updateFormFields({
     app,
     properties: properties,
@@ -61,15 +61,7 @@ const callback: KintoneToolCallback<typeof inputSchema> = async (
     revision: response.revision,
   };
 
-  return {
-    structuredContent: result,
-    content: [
-      {
-        type: "text",
-        text: JSON.stringify(result, null, 2),
-      },
-    ],
-  };
+  return { structuredContent: result };
 };
 
 export const updateFormFields = createTool(toolName, toolConfig, callback);

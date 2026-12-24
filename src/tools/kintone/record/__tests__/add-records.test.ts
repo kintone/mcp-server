@@ -345,7 +345,7 @@ describe("add-records tool", () => {
       expect(result.content).toEqual([
         {
           type: "text",
-          text: JSON.stringify(mockResponse, null, 2),
+          text: JSON.stringify(mockResponse),
         },
       ]);
     });
